@@ -41,4 +41,21 @@
 
   /* === Shadow === */
   --shadow-popover: 0 4px 14px 6px rgb(151 151 151 / 0.15);
+
+  /* === Motion === 팝업(Popover·Select)이 열리고 닫힐 때. Radix 의 data-state(open/closed)에 붙인다 */
+  --animate-popup-in: popup-in 150ms ease-out;
+  --animate-popup-out: popup-out 100ms ease-in;
+
+  @keyframes popup-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.97);
+    }
+  }
+  @keyframes popup-out {
+    to {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.97);
+    }
+  }
 }

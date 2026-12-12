@@ -51,7 +51,11 @@ export function Popover({
                 }
               : undefined
           }
-          className={cn('rounded-button shadow-popover z-40 bg-white outline-none', className)}
+          className={cn(
+            'rounded-button shadow-popover z-40 origin-(--radix-popover-content-transform-origin) bg-white outline-none',
+            'motion-safe:data-[state=closed]:animate-popup-out motion-safe:data-[state=open]:animate-popup-in',
+            className,
+          )}
         >
           {children}
         </PopoverPrimitive.Content>

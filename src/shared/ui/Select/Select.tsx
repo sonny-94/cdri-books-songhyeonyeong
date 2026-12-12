@@ -44,7 +44,7 @@ export function Select<T extends string>({ value, options, onChange, label, clas
       <SelectPrimitive.Portal>
         <SelectPrimitive.Content
           position="popper"
-          className="shadow-popover z-50 w-(--radix-select-trigger-width) bg-white py-1"
+          className="shadow-popover motion-safe:data-[state=open]:animate-popup-in z-50 w-(--radix-select-trigger-width) origin-(--radix-select-content-transform-origin) bg-white py-1"
         >
           <SelectPrimitive.Viewport>
             {options.map((option) => (
