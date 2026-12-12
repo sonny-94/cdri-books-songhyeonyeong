@@ -1,0 +1,1 @@
+export { SearchResultsClientOnly } from './SearchResultsClientOnly'
