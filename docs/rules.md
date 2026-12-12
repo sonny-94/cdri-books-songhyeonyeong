@@ -1,6 +1,6 @@
 # 정석대로 개발하기 — 규칙, 금지 패턴, 우회 절차
 
-이 규칙들의 핵심 목적은 **"땜질 코드"가 들어오지 못하게 하는 것**이다.
+이 저장소 규칙의 핵심 목적은 **"땜질 코드"가 들어오지 못하게 하는 것**이다.
 땜질 코드란 증상만 가리는 코드다: 원인 대신 증상이 보이는 곳에 조건문을 덧대거나, 프레임워크 내부 동작을 건드려 경고를 지우거나, 이미 다른 곳에서 하는 일을 한 번 더 하는 코드.
 이런 코드는 리뷰에서 잡기 어렵고(당장은 동작한다), 쌓이면 아무도 고치지 못한다.
 
@@ -22,10 +22,12 @@
 
 - 안 쓰는 파일·export·의존성은 `pnpm knip` 이 실패시킨다. "나중에 쓸지도"는 지운다. 필요해지면 그때 만든다.
 - 같은 판단은 한 곳에서만 한다:
-  - redirect 는 `src/proxy.ts` 한 곳. page 에서 `redirect()` 를 import 하면 lint 가 막는다. (proxy 가 먼저 돌기 때문에 page 의 같은 redirect 는 영원히 실행되지 않는 죽은 코드가 된다.)
-  - mutation 실패 토스트는 `MutationCache.onError` 한 곳.
-  - 환경 변수 읽기는 `server/env.ts` 한 곳.
-  - 쿼리 키는 entity 의 `xKeys` 한 곳.
+  - 환경 변수 읽기는 `server/env.ts` 한 곳. 카카오 인증 헤더는 `server/auth.ts` 의 `getKakaoHeaders()` 한 곳.
+  - 프록시가 열어 주는 경로는 `server/upstreams.ts` 의 허용 목록 한 곳.
+  - 쿼리 키는 entity 의 `xKeys`(`bookKeys`) 한 곳.
+  - 검색어 정규화(trim, 빈 값 → 검색 전)는 nuqs parser(`features/search-books/model/search-params.ts`) 한 곳. 화면 코드에서 다시 방어하지 않는다.
+  - 전체 검색·상세 검색의 상호 배타는 `useBookSearch` 한 곳. 찜·검색 기록 정책은 model 순수 함수(`toggleWishlist`, `addSearchHistory`) 한 곳.
+  - `next/navigation` 의 `redirect`·`permanentRedirect` 는 page·view 등 레이어 코드에서 import 하면 lint 가 막는다. 필요해지면 `src/proxy.ts` 한 곳에 둔다(지금은 없다). page 와 proxy 에 같은 redirect 를 두면 page 쪽은 영원히 실행되지 않는 죽은 코드가 된다.
 - 주석 처리한 코드를 남기지 않는다. git 에 있다.
 - 빈 전달 레이어를 만들지 않는다: 인자를 그대로 넘기기만 하는 훅·함수·파일 금지. feature 훅은 흐름 로직이 있을 때만(docs/architecture.md §6). repository·queries 는 엔드포인트마다 항상 둔다.
 
@@ -84,12 +86,12 @@ Claude Code 가 턴을 끝낼 때 Stop 훅 `.claude/hooks/review-gate.mjs` 가 �
 
 ## 2. 실제로 있었던 땜질과 막는 장치
 
-| 사례                                                                                                   | 왜 문제인가                                                                | 정석                                                                | 막는 장치                                                                                                                                         |
-| ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 서버 컴포넌트가 `x-forwarded-host` 로 자기 `/api` 주소를 만들어 HTTP 호출                              | 네트워크 왕복 추가, 위조 가능한 헤더로 서버가 요청 → SSRF                  | 공개 API 인스턴스(절대 주소)로 업스트림 직접 호출                   | `no-restricted-syntax`(x-forwarded-*, axios.create), `no-restricted-imports`(axios), `no-restricted-globals`(fetch), 인증 도메인 서버 import 금지 |
-| pushState 후 새로고침 hydration 경고를 "페이지를 떠날 때 Next 내부 history 상태 지우기"로 덮음         | 원인(서버·클라이언트가 URL 을 다르게 읽음)은 그대로, Next 업데이트 때 깨짐 | 서버·클라이언트가 같은 nuqs parser 로 URL 을 읽음                   | `window.history`·`history` 전역 금지, e2e 가 새로고침 시 콘솔 에러를 실패 처리                                                                    |
-| SSR 중 클라이언트 컴포넌트가 데이터를 받다 깨지는 것을 `useIsClient`/`useCanRenderQuery` 게이트로 덮음 | 첫 화면이 비고 데이터가 늦게 옴, 원인(prefetch 누락)은 그대로              | view 에서 prefetch → HydrationBoundary, content 는 useSuspenseQuery | `no-restricted-syntax`(게이트 hook 선언·호출), e2e ③(hydrate 후 재요청 0)                                                                         |
-| `proxy.ts` 와 `page.tsx` 에 같은 redirect                                                              | page 쪽은 영원히 실행 안 되는 죽은 코드, 둘이 어긋나면 버그                | redirect 는 proxy 한 곳                                             | page·view 의 `redirect` import 금지, knip                                                                                                         |
+| 사례                                                                                                                   | 왜 문제인가                                                                 | 정석                                                                                                 | 막는 장치                                                                                                                                                  |
+| ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 서버 컴포넌트가 `x-forwarded-host` 로 자기 `/api` 주소를 만들어 HTTP 호출                                              | 네트워크 왕복 추가, 위조 가능한 헤더로 서버가 요청 → SSRF                   | 서버는 서버 인스턴스(`getServerKakaoApi()`)로 카카오를 직접, 브라우저는 `/api/proxy/kakao` 로 부른다 | `no-restricted-syntax`(x-forwarded-*, axios.create), `no-restricted-imports`(axios), `no-restricted-globals`(fetch), `kakaoAxios` 서버 호출 시 런타임 에러 |
+| pushState 후 새로고침 hydration 경고를 "페이지를 떠날 때 Next 내부 history 상태 지우기"로 덮음                         | 원인(서버·클라이언트가 URL 을 다르게 읽음)은 그대로, Next 업데이트 때 깨짐  | URL 상태는 nuqs parser 하나(`bookSearchParsers`)로 읽고 쓴다                                         | `window.history`·`history` 전역 금지, e2e 가 새로고침 시 콘솔 에러를 실패 처리                                                                             |
+| SSR 중 서버가 그릴 수 없는 영역(브라우저 저장소, 서버 prefetch 실패)을 `useIsClient`/`useCanRenderQuery` 게이트로 덮음 | 서버·클라이언트 렌더가 어긋나고, 왜 서버에서 못 그리는지가 코드에 안 남는다 | 그 영역을 `next/dynamic` `ssr:false` 의 `*ClientOnly.tsx` 로 분리                                    | `no-restricted-syntax`(게이트 hook 선언·호출)                                                                                                              |
+| `proxy.ts` 와 `page.tsx` 에 같은 redirect                                                                              | page 쪽은 영원히 실행 안 되는 죽은 코드, 둘이 어긋나면 버그                 | redirect 는 proxy 한 곳                                                                              | 레이어 코드의 `redirect` import 금지, knip                                                                                                                 |
 
 각 사례는 `tests/eslint-rules.test.ts` 에 "[리뷰 N]" 케이스로 들어 있다. 규칙이 풀리면 테스트가 실패한다.
 
@@ -98,7 +100,7 @@ Claude Code 가 턴을 끝낼 때 Stop 훅 `.claude/hooks/review-gate.mjs` 가 �
 `.claude/agents/reviewer.md` 가 이 목록으로 diff 를 본다. 사람 리뷰도 같은 목록을 쓴다.
 
 - [ ] 고친 위치가 원인이 있는 곳인가, 증상이 보인 곳인가
-- [ ] 같은 판단(권한, redirect, 변환)이 두 곳 이상에 생기지 않았나
+- [ ] 같은 판단(검색어 정규화, 찜 여부, 변환)이 두 곳 이상에 생기지 않았나
 - [ ] 인자를 그대로 넘기기만 하는 훅·함수·파일(빈 전달 레이어)이 생기지 않았나
 - [ ] 새 `WORKAROUND` 에 실제 이슈 링크와 제거 조건이 있나
 - [ ] 테스트 기대값을 현재 동작에 맞춰 바꾸지 않았나, 새 테스트가 버그 동작을 사양으로 굳히지 않았나

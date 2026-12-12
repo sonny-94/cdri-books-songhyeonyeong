@@ -3,55 +3,73 @@
 ## 1. 한눈에
 
 ```
-공개 API (todos — main-axios, 절대 주소)
-  요청 → page → views/TodosView (서버)
-            ├ prefetch(todoQueries.list(filter))      ── todoRepository → todoApi → mainAxios ──► 업스트림 main
-            └ <HydrationBoundary> → 섹션별 경계 → <TodoBoard/> (클라이언트, 진행 중인 요청을 이어받음)
-  브라우저: 필터 변경·토글 → todoRepository → todoApi → mainAxios ──────────────────────────► 업스트림 main (CORS)
+카카오 책 검색 — 첫 페이지는 서버, 이후는 브라우저
+  요청(?q·?target) → page(searchParams) → views/BookSearchView (async 서버 컴포넌트)
+            ├ parseBookSearchParams → toBookSearchFilter       (클라이언트 hook 과 같은 parser·함수)
+            ├ ?q 있음: prefetchFirstPage → bookQueries.search(filter, getServerKakaoApi())
+            │          → bookRepository → bookApi → 서버 인스턴스 ─► 카카오 Open API (KakaoAK <키>, 직접)
+            │    성공 → <HydrationBoundary state={dehydrate(queryClient)}><SearchResults/>  (결과가 HTML 에)
+            │    실패 → 로그 + 실패한 쿼리 제거 → <SearchResultsClientOnly/> (next/dynamic ssr:false)
+            ├ ?q 없음: <SearchResults/> 가 서버에서 빈 상태를 그린다
+            └ <SearchBooks/>                                  (nuqs 로 ?q·?target 읽기, 검색 기록)
+  브라우저: useSuspenseInfiniteQuery(bookQueries.search(filter))  — 같은 쿼리 키라 서버가 받은 첫 페이지를 이어받는다
+            다음 페이지·새 검색 → bookRepository → bookApi → kakaoAxios → /api/proxy/kakao/v3/search/book
+            ─► 프록시(src/server/upstream.ts, Authorization: KakaoAK <키>) ─► 카카오 Open API
 
-인증 API (me — auth-axios, 브라우저 전용)
-  요청 → page → views/MeView (서버: 껍데기만, prefetch 없음)
-            └ <MePanelClientOnly/> (next/dynamic ssr:false) → 브라우저에서 처음 받음
-  브라우저: meRepository → meApi → authAxios → /api/proxy/auth/api/me ─► 프록시(쿠키→Authorization) ─► 업스트림 auth
+찜 목록·검색 기록 (브라우저 저장소)
+  요청 → page → views/WishlistView (서버: 껍데기만)
+            └ <SectionErrorBoundary> → <WishlistBooksClientOnly/> (next/dynamic ssr:false)
+  브라우저: useStorageStore(wishlistStore) ── localStorage(zod 검증)
 ```
+
+카카오 인스턴스는 둘이다. 브라우저는 키를 가질 수 없어 프록시를 거치고(§3), 서버는 키를 가지고 있어 카카오를 직접 부른다. 찜 목록은 브라우저 저장소에만 있어 브라우저에서 처음 그린다(§7).
 
 ## 2. 계층별 책임
 
-| 계층           | 파일                                                                  | 책임                                                                                 | 하지 않는 것                                      |
-| -------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------- |
-| axios 인스턴스 | `shared/axios/create-axios.ts`, `<name>-axios.ts`, `envelopes.ts`     | `axios.create`(여기서만), 주소·타임아웃, 업스트림별 봉투 `unwrap`·`toError` 인터셉터 | 도메인 경로, 토스트·console, baseURL 을 보고 분기 |
-| api            | `entities/x/api/x-api.ts`                                             | 인스턴스를 직접 import. URL·메서드·파라미터만. 반환 `unknown`                        | 검증, 변환, 에러 처리                             |
-| repository     | `entities/x/repository/x-repository.ts`                               | 요청 zod 검증 → api 호출 → 응답 zod 검증 → 도메인 타입                               | 캐시, UI 상태, try/catch·로그                     |
-| queries        | `entities/x/queries/x-queries.ts`                                     | 키 팩토리 `xKeys`, `xQueries.y(params)` — 인자에 인스턴스·repository 없음            | 직접 호출                                         |
-| view           | `views/<screen>`                                                      | URL 읽기, (공개 API 만) 서버 prefetch, HydrationBoundary, 섹션 경계                  | 상호작용, 인증 API                                |
-| widget/feature | `useSuspenseQuery(xQueries.y(...))`, mutation 은 `xRepository` 메서드 | 화면 상태, 낙관적 업데이트                                                           | 인스턴스·api 직접 사용                            |
+| 계층           | 파일                                                                    | 책임                                                                                 | 하지 않는 것                                         |
+| -------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| axios 인스턴스 | `shared/axios/create-axios.ts`, `kakao-axios.ts`, `server/kakao-api.ts` | `axios.create`(여기서만), 주소·타임아웃·헤더, 카카오 에러 바디 → `AppError` 인터셉터 | 도메인 경로, 화면 표시·console, baseURL 을 보고 분기 |
+| api            | `entities/book/api/book-api.ts`                                         | 인스턴스를 인자로 받는다(기본값 `kakaoAxios`). URL·메서드·파라미터만. 반환 `unknown` | 검증, 변환, 에러 처리                                |
+| repository     | `entities/book/repository/book-repository.ts`                           | 요청 zod 검증 → api 호출 → 응답 zod 검증·변환 → 도메인 타입(`Book`)                  | 캐시, UI 상태, try/catch·로그                        |
+| queries        | `entities/book/queries/book-queries.ts`                                 | 키 팩토리 `bookKeys`, `bookQueries.search(filter, http?)` — 키에 인스턴스는 없다     | 직접 호출                                            |
+| view           | `views/<screen>`                                                        | 서버 컴포넌트. 껍데기, URL 읽기, 첫 페이지 prefetch, 영역별 `SectionErrorBoundary`   | 상호작용                                             |
+| widget/feature | `useSuspenseInfiniteQuery(bookQueries.search(...))`, 저장소 hook 등     | 화면 상태, URL 상태, 브라우저 저장소 읽기·쓰기                                       | 인스턴스·api 직접 사용                               |
 
 엔드포인트 하나에 api 함수 하나, repository 메서드 하나. **api·repository·queries 는 엔드포인트가 있으면 항상 둔다**(호출·검증·키 관리 지점). 여러 엔드포인트를 묶는 로직은 feature 의 `model/`.
 
 ```ts
-// entities/todo/api/todo-api.ts
-export const todoApi = {
-  list: (params: { done?: boolean }) => mainAxios.get('/api/todos', { params }),
-  update: (id: number, body: { done: boolean }) => mainAxios.patch(`/api/todos/${id}`, body),
+// entities/book/api/book-api.ts
+// 부르는 인스턴스는 환경마다 다르다: 브라우저는 기본값 kakaoAxios(프록시), 서버는 getServerKakaoApi() 를 넘긴다.
+export const bookApi = {
+  search: (params: BookSearchRequest, http: Api = kakaoAxios) =>
+    http.get('/v3/search/book', { params }),
 }
 
-// entities/todo/repository/todo-repository.ts
-export const todoRepository = {
-  async getTodos(filter: TodoListFilter): Promise<Todo[]> {
-    const params = todoListParamsSchema.parse({ done: filter.done ?? undefined }) // 요청 검증
-    return todoListSchema.parse(await todoApi.list(params)) // 응답 검증
+// entities/book/repository/book-repository.ts
+export const bookRepository = {
+  async searchBooks(input: BookSearchParams, http?: Api): Promise<BookSearchResult> {
+    const params = bookSearchParamsSchema.parse(input) // 요청 검증
+    return bookSearchResultSchema.parse(await bookApi.search(params, http)) // 응답 검증 + 변환
   },
 }
 
-// entities/todo/queries/todo-queries.ts
-export const todoQueries = {
-  list: (filter: TodoListFilter) =>
-    queryOptions({
-      queryKey: todoKeys.list(filter),
-      queryFn: () => todoRepository.getTodos(filter),
+// entities/book/queries/book-queries.ts
+export const bookQueries = {
+  // http 는 서버 렌더에서만 넘긴다. 키는 같아서 서버가 받은 첫 페이지를 브라우저가 이어받는다.
+  search: (filter: BookSearchFilter, http?: Api) =>
+    infiniteQueryOptions({
+      queryKey: bookKeys.search(filter),
+      queryFn: ({ pageParam }) =>
+        bookRepository.searchBooks({ ...filter, page: pageParam, size: BOOK_PAGE_SIZE }, http),
+      initialPageParam: 1,
+      getNextPageParam: (lastPage, _pages, lastPageParam) =>
+        lastPage.isEnd || lastPageParam >= BOOK_MAX_PAGE ? undefined : lastPageParam + 1,
     }),
 }
 ```
+
+- 응답 변환은 repository 의 zod `transform` 에서 한다(`entities/book/model/book.ts`): snake_case → camelCase, `sale_price` -1 → `salePrice: null`, `id` 는 ISBN(없으면 상세 URL). 화면은 API 모양을 모른다.
+- 페이지당 10개(`BOOK_PAGE_SIZE`), API 상한 50페이지(`BOOK_MAX_PAGE`). `is_end` 거나 상한이면 다음 페이지가 없다.
 
 **하지 않는 것**(다른 프로젝트에서 흔한 땜질):
 
@@ -59,204 +77,185 @@ export const todoQueries = {
 - api 반환을 검증 없이 DTO 타입으로 선언(`axios.get<Dto>`) — 타입이 거짓말이 된다. 반환은 `unknown`, 검증은 repository 의 zod.
 - 모르는 값을 `console.warn` 후 기본값으로 바꾸기 — 실패를 숨긴다. zod 가 contract 로 던진다.
 
-## 3. API 도메인 두 종류
+## 3. 카카오 API — 인스턴스 둘, 키는 서버에만
 
-### 공개 API — 인스턴스 하나, 서버·브라우저 둘 다 직접
+| 인스턴스 | 파일                                             | 주소                                                     | 키                                     |
+| -------- | ------------------------------------------------ | -------------------------------------------------------- | -------------------------------------- |
+| 브라우저 | `shared/axios/kakao-axios.ts`(`kakaoAxios`)      | `/api/proxy/kakao`(같은 출처) → 프록시 → 카카오          | 프록시가 붙인다                        |
+| 서버     | `src/server/kakao-api.ts`(`getServerKakaoApi()`) | `KAKAO_API_BASE_URL` 로 직접(`server-only`, 첫 페이지용) | `getKakaoHeaders()` 를 인스턴스 헤더로 |
 
-- 인스턴스: `shared/axios/<name>-axios.ts`, baseURL 은 절대 주소 `NEXT_PUBLIC_<NAME>_API_BASE_URL`(`shared/config/public-env.ts` — 빌드 때 값이 들어간다).
-- 서버 view 가 prefetch 하고(스트리밍 SSR), 브라우저도 같은 인스턴스로 업스트림을 직접 부른다. **프록시를 거치지 않는다.**
-- 업스트림이 fe origin 을 CORS 로 허용해야 한다(`CORS_ALLOWED_ORIGINS`, 공개 API 경로만).
-- 인증 헤더를 붙이지 않는다. 인증이 필요한 엔드포인트는 공개 API 가 아니다.
+- 둘 다 `createAxios` 로 만들어 에러 변환이 같다. 다른 것은 주소와 키를 붙이는 곳뿐이다.
+- **왜 프록시가 있나**: 브라우저가 키를 보지 않게 하려고(`NEXT_PUBLIC_` 금지). **왜 서버는 직접 부르나**: 서버는 키를 가지고 있고, 자기 `/api` 를 HTTP 로 다시 부를 이유가 없다(아래).
+- `kakaoAxios` 는 baseURL 이 상대 경로라 서버에서 쓸 수 없다. 서버 렌더 중에 불리면 원인을 알려 주는 에러로 멈춘다(`typeof window` 가드, 환경 경계 파일). 서버 코드는 `getServerKakaoApi()` 를 `bookQueries.search(filter, http)` 에 넘긴다.
+- 서버 인스턴스는 함수로 감싸 env 를 첫 호출 때 읽는다 — 빌드(`next build`) 때는 env 가 없어도 된다.
+- 프록시 `src/app/api/proxy/[upstream]/[...path]/route.ts` → `src/server/upstream.ts`: `src/server/upstreams.ts` 에 등록된 업스트림·허용 경로(`kakao`: `GET /v3/search/book` 하나)만 전달하고, `src/server/auth.ts` 의 `getKakaoHeaders()` 로 `Authorization: KakaoAK <REST API 키>` 를 붙인다. 쿼리 문자열은 그대로 넘긴다.
+- 키는 서버 env 에만 있다. 브라우저 번들·브라우저 요청 어디에도 나가지 않고, 업스트림에 CORS 를 열 필요도 없다. 인증 헤더는 프록시와 서버 인스턴스 모두 `src/server/auth.ts` 한 곳에서 만든다.
 
-### 인증 API — 브라우저 전용, 프록시가 토큰을 붙인다
+| 무엇을        | 어디서                                                                                |
+| ------------- | ------------------------------------------------------------------------------------- |
+| 허용 목록     | `src/server/upstreams.ts` — 목록 밖 업스트림·메서드·경로는 업스트림을 부르지 않고 404 |
+| 인증 헤더     | `src/server/auth.ts` **한 곳**(프록시·서버 인스턴스). 모듈 전역에 저장하지 않는다     |
+| 실패          | 시간 초과 504, 연결 실패 502. 업스트림 응답(에러 포함)은 상태·바디 그대로 전달        |
+| 서버 env 검증 | `src/server/env.ts`(§9)                                                               |
 
-- 인스턴스: `shared/axios/<name>-axios.ts`, baseURL `/api/proxy/<name>`(같은 출처). 서버에서 불리면 에러로 멈춘다(환경 경계 파일).
-- 프록시 `src/app/api/proxy/[upstream]/[...path]` → `src/server/upstream.ts`: `src/server/upstreams.ts` 에 등록된 이름·허용 경로만 전달하고, `getAuthHeaders()`(httpOnly 쿠키 → `Authorization`)를 붙인다. 401 이면 `refreshPath` 로 갱신 후 1회 재시도, 갱신 실패면 쿠키를 지우고 401 그대로.
-- **서버 prefetch 금지.** 인증 도메인 entity(api 가 `auth-axios` 를 쓰는 entity — eslint 가 폴더에서 자동 판별)를 서버 코드(app·views·src/server)에서 import 하면 lint 에러다. 서버용 인증 인스턴스는 없다.
-- 화면: view 는 껍데기만 그리고, 데이터 영역은 `next/dynamic` 의 `ssr: false`(Next 공개 API)로 브라우저에서 처음 받는다 — `widgets/me-panel/MePanelClientOnly.tsx`. `useIsClient` 같은 게이트로 흉내 내지 않는다.
-- 401 은 unauthorized 로 분류돼 영역이 "로그인이 필요합니다"를 보여 준다. 로그인 이동은 로그인 화면이 생기면 QueryCache 한 곳에서.
+테스트: `tests/kakao-proxy.test.ts`(키를 KakaoAK 로 붙이는지, 허용 목록 밖 404, 응답 그대로 전달, 504/502).
 
-|             | 무엇을                                                                             | 어디서                                                |
-| ----------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| 토큰 보관   | httpOnly 쿠키(`access_token`, `refresh_token`). 브라우저 JS·axios 는 토큰을 모른다 | 로그인 응답을 받는 route handler 가 쿠키를 쓴다       |
-| 헤더 만들기 | `getAuthHeaders()` — 쿠키 → `authorization: Bearer …`, 쿠키가 없으면 빈 객체       | `src/server/auth.ts` **한 곳**, 쓰는 곳은 프록시 하나 |
-| 401         | 업스트림에 `refreshPath` 가 있으면 `refreshTokens()` 후 1회 재시도                 | `src/server/upstream.ts`                              |
-
-테스트: `tests/auth-headers.test.ts`(프록시가 쿠키 토큰을 붙이는지, 요청마다 쿠키를 새로 읽는지, 401 갱신·재시도·실패), `e2e/me.spec.ts`(서버 HTML 에 인증 데이터 없음, 브라우저 요청에 토큰 없음).
-
-**왜 서버는 자기 `/api` 를 부르지 않나.** 서버 컴포넌트가 `https://<host>/api/...` 를 부르면 ① 같은 서버로 HTTP 를 한 번 더 타고, ② host 를 요청 헤더(`host`, `x-forwarded-host`)에서 만들게 되는데 이 값은 위조할 수 있다 — SSRF 다. lint 가 `x-forwarded-*` 와 직접 `fetch`·`axios` 를 막는다.
-
-**prefetch 를 빠뜨리면.** 공개 API 는 서버에서도 부를 수 있어서 서버 렌더 중 content 가 직접 받아 오지만, 그 결과가 클라이언트로 넘어가지 않아 브라우저가 같은 요청을 다시 한다. `e2e/streaming.spec.ts` ③(hydrate 뒤 요청 0건)이 잡는다. 게이트로 덮지 말고 prefetch 를 추가한다.
+**왜 서버는 자기 `/api` 를 부르지 않나.** 서버 컴포넌트가 `https://<host>/api/...` 를 부르면 ① 같은 서버로 HTTP 를 한 번 더 타고, ② host 를 요청 헤더(`host`, `x-forwarded-host`)에서 만들게 되는데 이 값은 위조할 수 있다 — SSRF 다. 그래서 서버는 서버 인스턴스로 카카오를 직접 부른다. lint 가 `x-forwarded-*` 와 직접 `fetch`·`axios` 를 막는다.
 
 ### 업스트림(도메인 인스턴스) 추가
 
 `.claude/skills/new-upstream` 이 이 순서를 따른다.
 
-1. **종류 정하기**: 인증 없이 부르는가(공개 API) / 사용자 토큰이 필요한가(인증 API).
-2. **봉투 규약 확인**: 성공 표시, data 위치, 업무 실패 코드, 에러 응답 바디를 실제 응답으로 확인한다. 같으면 `codeMessageDataEnvelope` 재사용, 다르면 `shared/axios/envelopes.ts` 에 `Envelope`(`unwrap`, `toError`)를 만들고 `create-axios.test.ts` 처럼 테스트한다.
-3. **인스턴스**: `shared/axios/<name>-axios.ts` 에 `createAxios({ baseURL, timeoutMs, envelope })`.
-   - 공개 API: `publicEnv.<NAME>_API_BASE_URL`(public-env.ts 에 `process.env.NEXT_PUBLIC_<NAME>_API_BASE_URL` 를 글자 그대로 추가) + 업스트림 CORS.
-   - 인증 API: baseURL `/api/proxy/<name>` + 서버 호출 가드(auth-axios 처럼) → `eslint.config.mjs` 의 `AUTH_AXIOS`·`ENV_BOUNDARY_FILES` 에 파일 추가 → `src/server/upstreams.ts` 에 `{ envelope, routes, refreshPath? }` 등록 → 서버 env `<NAME>_API_BASE_URL`·`<NAME>_API_TIMEOUT_MS`.
-4. `.env.example`·배포 환경에 변수 추가. 워크스페이스면 `workspace.config.json` 의 fe `env` 에도.
+1. **응답 규약 확인**: 성공 바디 모양, 에러 응답 바디를 실제 응답으로 확인한다. `createAxios` 는 성공 바디를 그대로 돌려주고 에러 바디는 카카오 `{ errorType, message }` 로 읽는다. 규약이 다르면(성공 바디에 래퍼가 있거나 에러 바디가 다름) `createAxios` 의 에러 변환을 어떻게 나눌지 먼저 사람과 정하고 `create-axios.test.ts` 처럼 테스트한다.
+2. **인스턴스**: 브라우저용 `shared/axios/<name>-axios.ts` 에 `createAxios({ baseURL: '/api/proxy/<name>', timeoutMs, beforeRequest })` + 서버 호출 가드(`kakao-axios` 처럼) → `eslint.config.mjs` 의 `ENV_BOUNDARY_FILES` 에 파일 추가. 서버 렌더에서도 받아야 하면 `src/server/<name>-api.ts` 에 `createAxios({ baseURL, timeoutMs, headers })`(`kakao-api.ts` 처럼).
+3. `src/server/upstreams.ts` 에 `{ routes }` 등록 → 서버 env `<NAME>_API_BASE_URL`·`<NAME>_API_TIMEOUT_MS` 는 자동으로 검증 대상이 된다. 인증 헤더가 다르면 `src/server/auth.ts` 에 추가.
+4. `.env.example`·배포 환경에 변수 추가.
 5. entity 를 `new-entity` 로 만든다(api 가 새 인스턴스를 import).
-6. `pnpm verify`(인증 API 면 `tests/auth-headers.test.ts` 에 케이스).
+6. `pnpm verify`(`tests/kakao-proxy.test.ts` 처럼 프록시 케이스).
 
 ## 4. 응답 처리
 
-업스트림 `main` 의 봉투:
+카카오 Open API 는 성공 바디에 래퍼가 없다. 성공이면 바디를 그대로 돌려주고, 에러 바디만 응답 인터셉터(`createAxios`)가 `AppError` 로 바꾼다.
 
 ```json
-{ "code": "0000", "message": "SUCCESS", "data": { ... } }
+// 2xx
+{ "meta": { "total_count": 0, "pageable_count": 0, "is_end": true }, "documents": [] }
+// 4xx/5xx
+{ "errorType": "MissingParameter", "message": "..." }
 ```
 
-| 상황                              | 어디서                    | 던지는 것 → `classifyError`                                                                                                               |
-| --------------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| 2xx, 성공 봉투                    | 어댑터 `unwrap`           | (성공) data 만 돌려줌                                                                                                                     |
-| 2xx, 업무 실패(`code !== "0000"`) | 어댑터 `unwrap`           | `AppError(business, code)` → business                                                                                                     |
-| 2xx, 봉투가 아님(HTML·빈 바디)    | 어댑터 `unwrap`           | `ZodError` → contract                                                                                                                     |
-| data 가 스키마와 다름             | repository `schema.parse` | `ZodError` → contract                                                                                                                     |
-| 4xx/5xx                           | 어댑터 `toError`          | `AppError` — 업무 코드 우선(`main`: 1000 validation, 2000 not_found, 4100 unauthorized, 8000·9999 server, 8001 timeout), 없으면 상태 코드 |
-| 시간 초과                         | axios                     | `AxiosError`(`ECONNABORTED`/`ETIMEDOUT`) → timeout                                                                                        |
-| 연결 실패                         | axios                     | `AxiosError`(response 없음) → network                                                                                                     |
+| 상황                        | 어디서                    | 던지는 것 → `classifyError`                                       |
+| --------------------------- | ------------------------- | ----------------------------------------------------------------- |
+| 2xx                         | `createAxios`             | (성공) 바디 그대로 돌려줌                                         |
+| 바디가 스키마와 다름        | repository `schema.parse` | `ZodError` → contract                                             |
+| 4xx/5xx                     | 응답 에러 인터셉터        | `AppError` — kind 는 상태 코드로, `errorType` 은 `code` 로 싣는다 |
+| 프록시 504/502(`{message}`) | 응답 에러 인터셉터        | `AppError` — 상태 코드로 timeout / server(code 없음)              |
+| 시간 초과                   | axios                     | `AxiosError`(`ECONNABORTED`/`ETIMEDOUT`) → timeout                |
+| 연결 실패                   | axios                     | `AxiosError`(response 없음) → network                             |
 
 - 계약 위반을 로그에 남길 때 값은 남기지 않고 **틀린 경로만** 남긴다(`shared/log` 의 `logError` 가 ZodError 를 보고 `contractPaths` 필드로).
-- 스키마는 처음엔 실제 응답보다 느슨하게(`.nullish()`) 시작하고, 실제 응답을 확인한 뒤 조인다.
+- 스키마는 API 문서와 실제 응답을 함께 확인해 정한다. 빈 값(출간일 없음 `""`, 할인 없음 `-1`)은 스키마·transform 에서 정규화하고 화면에서 다시 방어하지 않는다.
 
-## 5. 새 화면의 데이터 패턴 (기본): 스트리밍 SSR
+## 5. 화면의 데이터 패턴: 첫 페이지는 서버, 이후는 브라우저
 
-**view 는 prefetch 를 기다리지 않고 시작만 한다 → 진행 중인 쿼리째 HydrationBoundary 로 넘긴다 → 섹션마다 에러 경계 + Suspense → 클라이언트 content 는 `useSuspenseQuery` 로 그 요청을 이어받아 읽기만.**
-모든 화면이 이 한 가지 패턴을 쓴다. 껍데기(헤더·레이아웃·스켈레톤)는 업스트림을 기다리지 않고 바로 나가고, 섹션은 데이터가 도착한 순서대로 스트리밍된다.
+**view(async 서버 컴포넌트)가 URL 을 읽고 첫 페이지를 서버 인스턴스로 prefetch → 성공하면 `HydrationBoundary` 안에서 결과를 서버가 그린다 → 브라우저는 같은 키로 이어받고 다음 페이지·새 검색은 프록시로 받는다. 서버가 실패하면 결과 영역만 `*ClientOnly`(next/dynamic ssr:false)로 브라우저가 다시 받는다.**
+이유: 새로고침·공유 링크에서 결과가 HTML 에 바로 들어 있다(빈 화면 → 스켈레톤 → 결과를 거치지 않는다). 찜 목록은 브라우저 저장소에만 있어 서버가 그릴 데이터가 없으므로 `WishlistBooksClientOnly` 로 브라우저에서 처음 그린다.
 
 ```tsx
-// app/todos/page.tsx — 껍데기 + view. 껍데기는 Suspense 밖이라 즉시 응답된다
-export default function TodosPage({ searchParams }: PageProps<'/todos'>) {
+// app/page.tsx
+export default function BookSearchPage({ searchParams }: PageProps<'/'>) {
+  return <BookSearchView searchParams={searchParams} />
+}
+
+// views/book-search/BookSearchView.tsx — async 서버 컴포넌트
+export async function BookSearchView({ searchParams }: Props) {
+  const filter = toBookSearchFilter(await parseBookSearchParams(searchParams)) // useBookSearch 와 같은 parser·함수
+  const queryClient = getQueryClient() // 요청마다 하나
+  const renderOnServer = filter ? await prefetchFirstPage(queryClient, filter) : true
   return (
-    <main>
-      <h1>할 일</h1>
-      <Suspense fallback={<Skeleton label="불러오는 중" lines={4} />}>
-        <TodosView searchParams={searchParams} />
-      </Suspense>
-    </main>
+    <>
+      <AppHeader />
+      <main>
+        <h2>도서 검색</h2>
+        <SearchBooks />
+        <SectionErrorBoundary title="검색 결과를 불러오지 못했습니다">
+          {renderOnServer ? (
+            <HydrationBoundary state={dehydrate(queryClient)}>
+              <SearchResults /> {/* 검색어가 없으면 서버가 빈 상태를 그린다 */}
+            </HydrationBoundary>
+          ) : (
+            <SearchResultsClientOnly /> {/* 서버 실패 → 브라우저가 프록시로 다시 받는다 */}
+          )}
+        </SectionErrorBoundary>
+      </main>
+    </>
   )
 }
 
-// views/todos/TodosView.tsx — 서버 컴포넌트
-export async function TodosView({ searchParams }) {
-  const filter = await parseTodoFilter(searchParams)
-  prefetch(todoQueries.list({ done: true })) // 시작만 — await 하지 않는다
-  prefetch(todoQueries.list(filter))
-  return (
-    <HydrationBoundary state={dehydrateServerQueries()}>
-      <SectionErrorBoundary title="요약을 불러오지 못했습니다">
-        <Suspense fallback={<Skeleton label="요약 불러오는 중" />}>
-          <TodoSummary />
-        </Suspense>
-      </SectionErrorBoundary>
-      <SectionErrorBoundary title="할 일 목록을 불러오지 못했습니다">
-        <Suspense fallback={<Skeleton label="목록 불러오는 중" lines={3} />}>
-          <TodoBoard />
-        </Suspense>
-      </SectionErrorBoundary>
-    </HydrationBoundary>
-  )
-}
+// views/book-search/prefetch-first-page.ts — 'server-only'
+const options = bookQueries.search(filter, getServerKakaoApi())
+await queryClient.prefetchInfiniteQuery(options) // 실패해도 던지지 않는다
+if (queryClient.getQueryState(options.queryKey)?.status === 'success') return true
+logError(log, 'first page prefetch failed', state?.error, { target: filter.target ?? 'all' })
+queryClient.removeQueries({ queryKey: options.queryKey, exact: true }) // 실패한 쿼리를 브라우저로 넘기지 않는다
+return false
 
-// widgets/todo-board — 'use client' content: 읽기만
-const [filter] = useTodoFilter()
+// widgets/search-results/SearchResults.tsx — 'use client'
+const { filter } = useBookSearch()
 const deferredFilter = useDeferredValue(filter)
-const { data } = useSuspenseQuery(todoQueries.list(deferredFilter))
+// 검색 전이면 빈 상태, 검색 후면:
+<SectionErrorBoundary key={JSON.stringify(deferredFilter)} ...>
+  <Suspense fallback={<Skeleton ... />}>
+    <SearchResultList filter={deferredFilter} /> {/* useSuspenseInfiniteQuery */}
+  </Suspense>
+</SectionErrorBoundary>
 ```
 
-| 부분         | 규칙                                                                                                                   | 이유                                                                                                        |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| QueryClient  | `shared/query` 의 `getQueryClient()` — 서버는 `React.cache` 로 요청마다 하나, 브라우저는 탭마다 하나. `staleTime` 60초 | 요청 간 캐시가 섞이지 않고, hydrate 직후 같은 데이터를 다시 받지 않는다                                     |
-| dehydrate    | `shouldDehydrateQuery: q => defaultShouldDehydrateQuery(q) \|\| q.state.status === 'pending'` (QueryClient 기본값)     | 진행 중인 요청(promise)까지 클라이언트로 넘겨 이어받게 한다(TanStack v5 "streaming with server components") |
-| prefetch     | `server/query.ts` 의 `prefetch(options)` — **await 하지 않는다**. 공개 API 도메인만(인증 API 는 lint 가 막는다)        | 셸이 업스트림을 기다리지 않는다                                                                             |
-| 섹션         | 데이터 영역마다 `SectionErrorBoundary` > `Suspense(스켈레톤)`                                                          | 섹션별로 따로 도착·실패한다                                                                                 |
-| content      | `useSuspenseQuery` 로 읽기만. 같은 쿼리 키를 써야 넘어온 요청을 찾는다(URL 상태는 같은 nuqs parser)                    | 서버·클라이언트가 같은 데이터로 렌더 → hydration 불일치 없음                                                |
-| 키가 바뀔 때 | 필터·페이지처럼 클라이언트에서 키가 바뀌면 `useDeferredValue`(또는 `startTransition`)로 이전 화면을 유지               | 바뀔 때마다 스켈레톤이 깜빡이지 않는다                                                                      |
+| 부분            | 규칙                                                                                                              | 이유                                                                                   |
+| --------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| QueryClient     | `shared/query` 의 `getQueryClient()` — 서버 렌더는 요청마다 하나, 브라우저는 탭마다 하나                          | 요청 간 캐시가 섞이지 않고, Suspense 가 첫 렌더를 버려도 캐시를 잃지 않는다            |
+| 서버 첫 페이지  | view 가 `parseBookSearchParams`·`toBookSearchFilter` 로 URL 을 읽고 `prefetchFirstPage` → `HydrationBoundary`     | 새로고침·공유 링크에서 결과가 HTML 에 바로 있다. 키가 같아 브라우저가 다시 받지 않는다 |
+| 서버 실패 폴백  | 실패한 쿼리는 지우고 결과 영역은 `SearchResultsClientOnly`(`next/dynamic` `ssr: false`)                           | 실패를 dehydrate 하지 않고 브라우저가 프록시로 재시도, 실패면 그 영역 경계가 보인다    |
+| 브라우저 저장소 | 찜 목록은 `WishlistBooksClientOnly`(`ssr: false` + `loading` 스켈레톤)                                            | 서버가 빈 상태를 그렸다가 바뀌는 깜빡임이 없다                                         |
+| URL 읽기        | parser 는 `bookSearchParsers` 하나. 서버는 `createLoader`(`parseBookSearchParams`), 클라이언트는 `useQueryStates` | 서버와 브라우저가 같은 검색 조건·같은 쿼리 키를 만든다                                 |
+| 섹션            | 데이터 영역마다 `SectionErrorBoundary` > `Suspense(스켈레톤)`                                                     | 영역별로 따로 실패한다                                                                 |
+| content         | `useSuspenseInfiniteQuery`(또는 `useSuspenseQuery`)로 읽기만. `useQuery`·`useInfiniteQuery` 는 lint 가 막는다     | 로딩·에러는 Suspense 와 경계가 맡는다                                                  |
+| 키가 바뀔 때    | 검색 조건이 바뀌면 `useDeferredValue` 로 새 결과가 올 때까지 이전 결과를 유지                                     | 검색마다 스켈레톤이 깜빡이지 않는다                                                    |
+| 경계 초기화     | 결과 영역의 `SectionErrorBoundary` 는 `key` 에 검색 조건을 넣는다                                                 | 실패 뒤 다른 검색을 하면 실패 화면이 남지 않는다                                       |
 
-### await 할지 기준
-
-| 경우                                                     | 방식                                                                                        | 화면 구조                                                                                                                                                                                              | 예시                                                                |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
-| **기본** — 로그인 뒤 화면·콘솔, 목록·대시보드, 부가 영역 | `prefetch(...)`(await 안 함) + pending dehydrate 스트리밍                                   | 서버 view 가 시작 → 클라이언트 content 가 `useSuspenseQuery` 로 이어받음. 섹션마다 Suspense                                                                                                            | `views/todos/TodosView.tsx`                                         |
-| 데이터로 `notFound()`·`redirect()` 를 정한다             | `generateMetadata`(또는 page 최상단)에서 `await fetchOnServer(...)` (`src/server/query.ts`) | 서버 컴포넌트가 바로 그리는 읽기 전용 화면(기본 패턴과 다르다 — 클라이언트 content·HydrationBoundary 없음). 본문은 async 서버 컴포넌트(`TodoDetailBody`)로 분리해 Suspense 안에서 같은 조회로 스트리밍 | `views/todo-detail/get-todo-or-not-found.ts` 의 `getTodoOrNotFound` |
-| `generateMetadata` 에 데이터가 필요하다                  | `await fetchOnServer(...)` — 같은 요청의 QueryClient 라 본문과 합쳐 업스트림 1회            | 위와 같음                                                                                                                                                                                              | 같은 page 의 `generateMetadata`                                     |
-
-- **비JS 크롤러에 노출돼야 하는 본문**: 스트리밍된 섹션은 문서 끝의 숨김 조각(`<div hidden id="S:…">`) + 인라인 JS 로 제자리에 들어가므로 JS 를 실행하지 않는 크롤러는 못 볼 수 있다. 측정해 보면(docs/performance.md ⑤):
-  - Next 가 `htmlLimitedBots`(네이버 Yeti 등 비JS·제한적 봇)에게 **막고 기다리는 것은 메타데이터뿐**이다. 본문이 `generateMetadata` 와 **같은 조회**를 쓰면 메타데이터를 기다리는 동안 본문 데이터도 준비돼 그 봇에게는 제자리로 간다(상세 예시).
-  - 메타데이터와 무관한 섹션은 그 봇에게도 스트리밍된다(목록 예시 — Yeti 도 숨김 조각). Googlebot 은 htmlLimitedBots 가 아니고 JS 를 실행하므로 스트리밍을 받는다.
-  - 그래서 **비JS 크롤러에 꼭 노출해야 하는 본문만**: `generateMetadata` 와 같은 조회를 쓰게 하거나, 그 본문을 Suspense 밖에 둔다(page 최상단에서 await — 모든 UA 에서 제자리, 대신 그 페이지의 첫 바이트가 그 조회를 기다린다). 그 밖의 섹션은 스트리밍 그대로.
-  - **측정 방법**: 운영 빌드(`next build && next start`)에 `curl -A "<봇 UA>"` 로 받아 본문 문자열이 숨김 조각(`<div hidden id="S:`) 앞(제자리)인지 뒤(스트리밍)인지 본다. UA: Yeti `Mozilla/5.0 (compatible; Yeti/1.1; +https://naver.me/spd)`, Googlebot `Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)`, 일반 Chrome. 지연은 mock-api 의 `MOCK_API_DELAY_MS` 로 넣는다.
-- **상세 예시(`app/todos/[id]/page.tsx`)의 목적은 404 판단 + 메타데이터**다. `generateMetadata` 가 `getTodoOrNotFound` 로 await 하고, 본문(`TodoDetailBody`, async 서버 컴포넌트)은 Suspense 안에서 같은 조회를 쓴다(업스트림 1회).
-- **상태 코드는 User-Agent 에 따라 다르다**(운영 빌드 + curl):
-  - htmlLimitedBots 봇(Yeti 등): 메타데이터를 기다린 뒤 응답이 시작되므로 `generateMetadata` 의 `notFound()` 가 **404** 를 낸다.
-  - 일반 브라우저·Googlebot: 메타데이터까지 스트리밍해 상태가 먼저 200 으로 나간다 → not-found 화면 + `noindex`(검색에서는 빠진다).
-  - 브라우저에도 진짜 404 가 필요하면(분석·규정) 본문을 Suspense 밖에 두거나(page 최상단에서 await — 모든 UA 404), `src/proxy.ts` 에서 가볍게 존재를 먼저 확인한다.
-- **prefetch 링크**: 상세 같은 동적 페이지(loading 경계 없음)는 `<Link>` 의 기본 prefetch 가 미리 렌더(=업스트림 호출)한다. 목록처럼 링크가 많은 곳에서는 `prefetch={false}`(예: `entities/todo/ui/TodoItem`). docs/performance.md ④.
-- 메타데이터와 본문이 같은 조회를 쓸 때만 "params 검증 → `fetchOnServer`" 를 함수 하나로 묶어 둘이 함께 쓴다(같은 요청의 QueryClient 라 업스트림 1회). 그 함수는 view 슬라이스의 `.ts` 에 둔다(`views/todo-detail/get-todo-or-not-found.ts`).
-
-**실패 처리 — 그 섹션의 에러 경계가 받는다(한 가지 방식).**
-서버에서 시작한 요청이 실패하면 `prefetch` 가 서버 로그를 남기고, 실패한 promise 가 그대로 클라이언트로 넘어가 content 의 `useSuspenseQuery` 가 던진다 → 그 섹션의 `SectionErrorBoundary` 만 실패 화면이 된다(다른 섹션·껍데기는 그대로).
-
-- 넘어온 에러는 TanStack 기본대로 **가려진다**(`shouldRedactErrors` 기본값 — 서버 에러 내용을 브라우저로 보내지 않는다). 그래서 첫 실패 화면은 일반 문구다. 원인은 서버 로그(`prefetch failed`, kind·status·code)로 본다.
-- 서버 렌더가 그 섹션을 그리는 중에 실패가 도착하면, React 는 그 Suspense 경계를 브라우저 렌더로 넘기고 콘솔에 #419("could not finish this Suspense boundary", 복구 가능한 에러)를 보고한다. 에러 경계는 서버 렌더 중 에러를 받을 수 없어서 생기는 정상 동작이고, 브라우저에서 같은 경계가 실패 화면을 그린다. e2e 는 이 경우에만 #419 를 허용한다.
-- "다시 시도"는 쿼리 에러를 지우고 브라우저에서 같은 인스턴스로 다시 받는다. 이때부터는 분류된 문구가 나온다.
-- 로그인이 필요한 화면의 401 은 unauthorized 로 분류된다. 로그인 이동은 `proxy.ts` 또는 QueryCache 한 곳에서(docs/errors-and-logging.md §4).
+**실패 처리 — 그 영역의 에러 경계가 받는다.** `useSuspenseInfiniteQuery` 가 던지면 그 영역의 `SectionErrorBoundary` 만 실패 화면이 된다(헤더·검색창은 그대로). "다시 시도"는 쿼리 에러를 지우고 다시 받는다(docs/errors-and-logging.md §3). 다음 페이지 요청이 실패해도 같은 경계가 받는다.
 
 **금지**
 
-- `await prefetch(...)` 로 모든 데이터를 기다린 뒤 그리기 — 가장 느린 업스트림이 첫 바이트를 막는다.
-- SSR 중 클라이언트 컴포넌트가 데이터를 받게 두고 `useIsClient`·`useIsMounted`·`useCanRenderQuery` 같은 "클라이언트에서만 그리기" 게이트로 덮기 — lint(`no-restricted-syntax`)가 막는다.
-- 서버가 자기 `/api` 를 HTTP 로 부르기 — 공개 API 인스턴스의 절대 주소로 업스트림 직접.
+- 서버에서 `kakaoAxios`(프록시 경유)로 부르기 — 런타임 에러로 멈춘다. 서버는 `getServerKakaoApi()` 를 넘긴다.
+- 서버 prefetch 실패를 `HydrationBoundary` 로 브라우저에 넘기기 — 실패한 쿼리는 지우고 `*ClientOnly` 로 폴백한다.
+- `useIsClient`·`useIsMounted`·`useCanRenderQuery` 같은 "클라이언트에서만 그리기" 게이트 — `next/dynamic` `ssr: false` 를 쓴다(lint).
 - `useQuery` + `isLoading` 분기, content 에서 `useEffect` 로 다시 받기.
 
-측정값(지연을 넣었을 때 껍데기·섹션 도착 시각, hydrate 후 재요청 수, 이동별 업스트림 호출 수)은 `docs/performance.md`. `.claude/skills/new-screen` 이 이 순서를 따른다.
+`.claude/skills/new-screen` 이 이 순서를 따른다.
 
-## 6. 쿼리 키와 무효화
+## 6. 쿼리 키와 캐시
 
 ```ts
-export const todoKeys = {
-  all: ['todos'] as const,
-  lists: () => [...todoKeys.all, 'list'] as const,
-  list: (filter) => [...todoKeys.lists(), filter] as const,
+const bookKeys = {
+  all: ['book'] as const,
+  searches: () => [...bookKeys.all, 'search'] as const,
+  search: (filter: BookSearchFilter) => [...bookKeys.searches(), filter] as const,
 }
 ```
 
 - 키는 entity 에만 정의한다. feature 가 키 배열을 직접 쓰면 무효화 범위가 어긋난다.
-- `http` 는 키에 넣지 않는다. 서버에서 가져온 데이터와 브라우저에서 가져온 데이터가 같은 캐시 항목이어야 hydrate 가 맞는다.
-- mutation 은 성공·실패와 상관없이 `onSettled` 에서 `xKeys.all` 을 무효화해 서버 값으로 다시 맞춘다.
+- 키에는 페이지를 넣지 않는다(`BookSearchFilter` = `query`·`target`). 페이지는 무한 쿼리가 `pages` 로 이어 붙인다.
+- 기본값(`shared/query/query-client.ts`): `staleTime` 60초, 창 포커스 때 다시 받지 않음, `retryable` 실패만 1회 재시도. 같은 검색으로 돌아오면(뒤로 가기) 60초 안에는 다시 받지 않는다.
 
-## 7. 낙관적 업데이트 (요청 단위)
+## 7. 브라우저 저장소 (찜 목록·검색 기록)
 
-`features/toggle-todo/hooks/use-toggle-todo.ts`:
+| 상태      | 파일                                            | 키                          | 규칙                                            |
+| --------- | ----------------------------------------------- | --------------------------- | ----------------------------------------------- |
+| 찜 목록   | `entities/book/model/wishlist.ts`               | `cdri-books:wishlist`       | 찜한 시점의 `Book` 을 그대로 저장, 최근 것이 앞 |
+| 검색 기록 | `features/search-books/model/search-history.ts` | `cdri-books:search-history` | 최대 8개, 중복 없이 최근 것이 앞                |
 
-1. `onMutate` — 진행 중인 목록 요청을 취소하고(늦게 온 응답이 낙관적 값을 덮지 않게), **그 항목만** 바꾼다. 이전 값을 context 로 돌려준다.
-2. `onError` — **그 항목만** 이전 값으로 되돌린다.
-3. `onSettled` — 서버 값으로 다시 맞춘다.
-
-목록 전체를 스냅샷해 되돌리지 않는 이유: 토글 두 개가 동시에 진행 중일 때 하나가 실패하면, 전체 스냅샷 롤백은 성공한 다른 토글까지 지운다.
-실패 토스트·로그는 각 mutation 이 아니라 `shared/query` 의 `MutationCache.onError` 가 한 곳에서 한다.
+- 저장소는 `shared/lib/storage-store.ts` 의 `createStorageStore({ key, schema, fallback })` 하나로 만든다. 읽을 때 zod 로 검증하고, 스키마와 다르면(이전 버전·손상) 버리고 `fallback` 으로 시작한다(키만 warn 로그).
+- 컴포넌트는 `shared/hooks/use-storage-store.ts` 의 `useStorageStore(store)`(`useSyncExternalStore`)로 구독한다. 다른 탭에서 바꾼 값도 `storage` 이벤트로 따라간다.
+- 서버 렌더와 hydrate 첫 렌더는 `fallback` 으로 그린다. 저장값에 따라 크게 바뀌는 영역(찜 목록)은 `ssr: false` 로 브라우저에서 처음 그린다(§5).
+- 바꾸는 규칙(추가·삭제·토글)은 model 의 순수 함수(`toggleWishlist`, `addSearchHistory`)로 두고 단위 테스트한다. hook 은 `store.set(prev => fn(prev, ...))` 로 부르기만.
+- `localStorage` 를 컴포넌트에서 직접 읽고 쓰지 않는다.
 
 ## 8. URL 상태
 
 - URL 상태는 **nuqs** 로만 읽고 쓴다. `window.history.pushState/replaceState` 직접 호출, `history.state` 조작은 lint 가 막는다.
-- parser 는 feature 의 `model/` 에 하나만 두고, 서버는 `createLoader`, 클라이언트는 `useQueryStates` 로 **같은 parser** 를 쓴다.
-  같은 parser 여야 서버가 prefetch 한 키와 클라이언트가 읽는 키가 같다. 다르면 hydrate 된 데이터를 못 찾거나 hydration 불일치가 난다.
-- 잘못된 값은 parser 에서 정규화한다(`?done=abc` → `null`). 화면 코드에서 방어하지 않는다.
-- 필터처럼 뒤로 가기로 되돌아가야 하는 상태는 `history: 'push'`.
-
-> 배경: "URL 을 바꾼 뒤 새로고침하면 hydration 경고가 난다"를 Next 내부 history 상태를 지우는 코드로 덮은 사례가 있다.
-> 원인은 서버와 클라이언트가 URL 을 다르게 읽은 데 있었다. 같은 parser 를 쓰고, `e2e/todos.spec.ts` 가 "필터 → 새로고침 → 뒤로 가기"에서 콘솔 에러가 없는지 확인한다.
+- parser 는 feature 의 `model/` 에 하나만 둔다 — `features/search-books/model/search-params.ts` 의 `bookSearchParsers`(`?q` 검색어, `?target` `title`|`person`|`publisher`). 읽고 쓰는 곳은 `hooks/use-book-search.ts` 하나.
+- 잘못된 값은 parser 에서 정규화한다(공백뿐인 `?q` → `null`, `?target=abc` → `null` = 전체 검색). 화면 코드에서 방어하지 않는다.
+- 전체 검색(`target` 없음)과 상세 검색(`target` 있음)은 동시에 걸리지 않는다. 한쪽으로 검색하면 다른 쪽 조건을 지운다.
+- 검색은 `history: 'push'` — 뒤로 가기로 이전 검색 결과에 돌아간다. 새로고침·링크 공유에서도 같은 결과를 보인다.
 
 ## 9. 환경 변수
 
-| 변수                   | 범위 | 정의                                                          |
-| ---------------------- | ---- | ------------------------------------------------------------- |
-| `KAKAO_API_BASE_URL`   | 서버 | 카카오 Open API 주소(프록시가 부름) — `src/server/env.ts`     |
-| `KAKAO_API_TIMEOUT_MS` | 서버 | 카카오 API 타임아웃                                           |
-| `KAKAO_REST_API_KEY`   | 서버 | REST API 키. 프록시가 `Authorization: KakaoAK <키>` 로 붙인다 |
+| 변수                   | 범위 | 정의                                                                        |
+| ---------------------- | ---- | --------------------------------------------------------------------------- |
+| `KAKAO_API_BASE_URL`   | 서버 | 카카오 Open API 주소(프록시·서버 인스턴스가 부름) — `src/server/env.ts`     |
+| `KAKAO_API_TIMEOUT_MS` | 서버 | 카카오 API 타임아웃(기본 5000)                                              |
+| `KAKAO_REST_API_KEY`   | 서버 | REST API 키. 프록시·서버 인스턴스가 `Authorization: KakaoAK <키>` 로 붙인다 |
 
 - `process.env` 는 `src/server/env.ts` 한 곳에서만 읽고 zod 로 검증한다(lint). 틀리면 어떤 키가 틀렸는지 알려 주며 실패한다. 함수 안에서 읽어 빌드 때는 필요 없다.
 - 브라우저는 키를 모른다. `NEXT_PUBLIC_` 변수는 쓰지 않는다(비밀이 번들에 들어간다).
@@ -264,11 +263,11 @@ export const todoKeys = {
 
 ## 10. 새 엔드포인트 추가 순서
 
-1. `entities/x/model` 에 요청·응답 zod 스키마·타입
-2. `entities/x/api` 에 호출 함수 — 도메인 인스턴스(`shared/axios/<name>-axios`)를 직접 import, 반환 unknown
-3. `entities/x/repository` 에 메서드 — 요청 `parse` → api → 응답 `parse`(순수 로직이 있으면 단위 테스트)
-4. `entities/x/queries` 에 키·`xQueries.y(params)`(조회) / 흐름이 있으면 feature `hooks` 에 useMutation(변경)
-5. 인증 API 면 `src/server/upstreams.ts` 의 그 업스트림 `routes` 에 추가
-6. 공개 API 이고 서버 첫 렌더에 필요하면 view 에서 `prefetch(xQueries.y(...))`(await 하지 않음, §5)
+1. `entities/x/model` 에 요청·응답 zod 스키마·타입(응답 → 도메인 타입 변환은 `transform`)
+2. `entities/x/api` 에 호출 함수 — 인스턴스를 인자로 받고 기본값은 브라우저 인스턴스(`shared/axios/<name>-axios`), 반환 unknown
+3. `entities/x/repository` 에 메서드 — 요청 `parse` → api → 응답 `parse`(변환 로직은 단위 테스트)
+4. `entities/x/queries` 에 키·`xQueries.y(params, http?)`(`queryOptions`/`infiniteQueryOptions`)
+5. `src/server/upstreams.ts` 의 그 업스트림 `routes` 에 메서드·경로 추가(허용 목록 밖은 404)
+6. 화면은 §5 패턴 — 첫 화면에 필요한 데이터는 view 가 서버 인스턴스로 prefetch + `HydrationBoundary`(실패 시 `*ClientOnly` 폴백), content 는 `useSuspense*Query`
 
 `.claude/skills/new-entity` 가 이 순서를 따른다.

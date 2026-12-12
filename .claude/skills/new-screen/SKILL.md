@@ -5,27 +5,22 @@ description: 새 화면(라우트)을 추가한다. "X 페이지 만들어줘", 
 
 # 새 화면 추가
 
-패턴은 하나다(스트리밍 SSR): **서버(view)에서 prefetch 를 시작만 → 진행 중인 쿼리째 HydrationBoundary → 섹션마다 에러 경계 + Suspense → 클라이언트 content 는 useSuspenseQuery 로 이어받아 읽기만.**
-예제: `src/app/todos/page.tsx` → `src/views/todos/TodosView.tsx` → `src/widgets/todo-board`. 자세히: docs/data-flow.md §5.
+패턴: **page 는 view 하나 → view(서버 컴포넌트)가 껍데기를 그리고 영역마다 에러 경계 → 첫 화면에 필요한 카카오 데이터는 view 가 서버 인스턴스로 prefetch 해 `HydrationBoundary` 안에서 서버가 그림(실패하면 실패한 쿼리를 지우고 `ClientOnly` 폴백) → localStorage 영역은 widget 의 `ClientOnly`(`ssr:false`)로 브라우저에서 처음 그림.**
+예제: `src/app/page.tsx`(`searchParams` 전달) → `src/views/book-search/BookSearchView.tsx`(async) + `prefetch-first-page.ts` → `features/search-books` + `widgets/search-results`(`SearchResults` / 폴백 `SearchResultsClientOnly`). localStorage 예제: `views/wishlist` → `WishlistBooksClientOnly`. 자세히: docs/data-flow.md §5.
 
-1. **데이터 준비.** 필요한 entity·쿼리가 없으면 `new-entity`(새 백엔드 API 면 먼저 `new-upstream`).
-2. **view** `src/views/<screen>/<Screen>View.tsx` — 서버 컴포넌트(`'use client'` 금지).
-   - URL 상태가 있으면 feature 의 nuqs loader 로 읽는다(클라이언트와 같은 parser — 쿼리 키가 같아야 hydrate 가 맞는다).
-   - **공개 API** 데이터: 첫 렌더에 필요한 쿼리를 **모두** `prefetch(xQueries.y(...))` 로 **시작만** 한다(await 하지 않음).
-     빠뜨리면 브라우저가 같은 요청을 다시 한다(e2e ③) — 게이트로 덮지 말고 prefetch 를 추가한다.
-   - **await 할지 정한다**(docs/data-flow.md §5 표): 데이터로 `notFound()`/`redirect()` 를 정하거나 `generateMetadata` 에 데이터가 필요하면 그 데이터만 `await fetchOnServer(...)`. 비JS 크롤러에 꼭 노출해야 하는 본문만 generateMetadata 와 같은 조회를 쓰게 하거나 Suspense 밖에 둔다(docs/data-flow.md §5 — 측정 방법 포함).
-     메타데이터와 본문이 같은 조회를 쓸 때만 "params 검증 → `fetchOnServer`" 를 함수 하나로 묶어 view 슬라이스의 `.ts` 에 둔다(예: `views/todo-detail/get-todo-or-not-found.ts`).
-     이 화면은 서버 컴포넌트가 바로 그리는 읽기 전용 화면이다(클라이언트 content 없음). 커지거나 상호작용이 생기면 views 로 분리한다. 본문을 Suspense 안에서 스트리밍하면 htmlLimitedBots 봇에게는 404, 일반 브라우저·Googlebot 에게는 200 + not-found + noindex 가 된다(Next 동작). 브라우저에도 404 가 필요하면 본문을 Suspense 밖에 둔다.
-     이런 상세로 가는 링크가 목록처럼 많으면 `<Link prefetch={false}>`(기본 prefetch 가 상세를 통째로 미리 렌더한다).
-   - **인증 API** 데이터: prefetch 하지 않는다(서버 코드에서 import 하면 lint 에러). 그 영역은 `next/dynamic` `ssr:false` 로 감싼 클라이언트 컴포넌트로(예: `widgets/me-panel/MePanelClientOnly.tsx`, `src/app/me`).
-   - `<HydrationBoundary state={dehydrateServerQueries()}>` 안에서 섹션마다 `SectionErrorBoundary` > `Suspense fallback={<Skeleton …/>}` > content.
+1. **데이터 준비.** 필요한 entity·쿼리가 없으면 `new-entity`(새 외부 API 면 먼저 `new-upstream`).
+2. **widget** `src/widgets/<name>/`
+   - `<Name>.tsx` — `'use client'` container. 조회는 `useSuspenseInfiniteQuery(bookQueries.search(filter))`·`useSuspenseQuery`, 저장값은 `useStorageStore(store)`. 단순 조회를 감싸는 훅을 만들지 않는다.
+   - 검색 조건처럼 키가 바뀌면 `useDeferredValue` 로 이전 결과 유지, 조건마다 `SectionErrorBoundary key=…` > `Suspense fallback={<Skeleton …/>}`(`SearchResults` 참고).
+   - container 는 인스턴스를 넘기지 않는다(`bookQueries.search(filter)` = 브라우저 인스턴스). 서버가 같은 키로 넣어 둔 데이터가 있으면 그대로 쓴다.
+   - `<Name>ClientOnly.tsx` — `dynamic(() => import('./<Name>').then((m) => m.<Name>), { ssr: false, loading: () => <Skeleton …/> })`. 쓰는 곳: localStorage 영역(서버 렌더와 값이 달라 hydration 불일치가 난다), 서버 prefetch 실패 폴백(서버 렌더 중엔 브라우저 인스턴스를 쓸 수 없다). `useIsClient`·`useCanRender*` 게이트 금지(lint).
+   - `index.ts` 에서 view 가 쓰는 것(`<Name>`, `<Name>ClientOnly`)을 공개.
+3. **view** `src/views/<screen>/<Screen>View.tsx` — 서버 컴포넌트(`'use client'` 금지).
+   - 껍데기(`AppHeader`, 제목)는 바로 그린다.
+   - 카카오 데이터 영역: `searchParams` 를 받는 async 컴포넌트로 만들고, feature 의 loader(`parseBookSearchParams`, 클라이언트와 같은 parser)·`toBookSearchFilter` 로 조건을 만든다 → `getQueryClient()` → view 슬라이스의 `prefetch-*.ts`(`import 'server-only'`)가 `queryClient.prefetchInfiniteQuery(xQueries.y(filter, getServerKakaoApi()))` 후 상태를 확인, 실패면 `logError` + `removeQueries` 하고 false → 성공이면 `<SectionErrorBoundary>` > `<HydrationBoundary state={dehydrate(queryClient)}><Name /></HydrationBoundary>`, 실패면 `<NameClientOnly />`(`prefetchFirstPage` 참고).
+   - localStorage 영역: `<SectionErrorBoundary title="…">` > `<NameClientOnly />`.
+   - 정적 렌더 view 에서 nuqs·`useSearchParams` 를 읽는 클라이언트 영역을 두면 `<Suspense fallback={…}>` 로 감싼다. `searchParams` 를 읽는 view 는 동적 렌더라 필요 없다(`BookSearchView`).
    - `src/views/<screen>/index.ts` 로 공개.
-3. **content** — widget(여러 feature 조합) 또는 feature 의 `'use client'` 컴포넌트.
-   - `useSuspenseQuery(xQueries.y(...))` 로 읽기만. `useQuery`·`useEffect` 로 다시 받지 않는다.
-   - 단순 조회는 이렇게 바로 쓴다. 이것만 감싸는 훅을 만들지 않는다(빈 전달 레이어 금지, docs/architecture.md §6). 흐름 로직이 있을 때만 feature 훅(`new-feature`).
-   - 클라이언트에서 키가 바뀌면(필터·페이지) `useDeferredValue` 로 이전 화면 유지.
-   - `useIsClient`·`useCanRender*` 같은 게이트 금지(lint).
-4. **page** `src/app/<route>/page.tsx` — 동기 함수, 조립만: 껍데기(제목·레이아웃, Suspense 밖) + `Suspense fallback` > `<View searchParams={searchParams} />`.
-   - 로그인 필요 같은 redirect 는 page 가 아니라 `src/proxy.ts` 에.
-5. **e2e** `e2e/` 에 화면 진입 + 콘솔 에러 없음 + (URL 상태가 있으면) 바꾼 뒤 새로고침·뒤로 가기 시나리오. 첫 진입 후 `/api/proxy` 요청 0건(`e2e/streaming.spec.ts` ③ 참고).
+4. **page** `src/app/<route>/page.tsx` — 동기 함수, view 하나만 그린다(URL 이 필요하면 `searchParams` 를 view 에 그대로 넘긴다). 제목은 `export const metadata`(`app/wishlist/page.tsx` 참고). 헤더 내비게이션이 필요하면 `widgets/app-header` 에 링크 추가.
+5. **e2e** `e2e/` 에 화면 진입 + 콘솔 에러 없음 + 빈 상태 + (URL 상태가 있으면) 새로고침·뒤로 가기 시나리오. 카카오 응답은 `page.route('**/api/proxy/kakao/**', …)` 로 고정한다 — 브라우저 요청만 가로챈다. 서버 첫 페이지 요청은 가로챌 수 없으니(더미 키라 실패 → `ClientOnly` 폴백) 서버 렌더 결과에 기대는 시나리오는 그 점을 고려한다(docs/testing.md §3).
 6. `pnpm verify && pnpm e2e`.

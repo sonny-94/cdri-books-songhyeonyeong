@@ -2,7 +2,7 @@
 
 ## 1. 런타임
 
-- Node 22 (`.nvmrc`), pnpm 10 (`packageManager`).
+- Node 22 (`.nvmrc`, `engines.node >=22`), pnpm 10 (`packageManager`).
 - TypeScript 5.9. typescript-eslint 가 지원하는 범위(< 6.1)로 묶어 둔다. TS 7 로 올리려면 typescript-eslint 지원부터 확인한다.
 
 ## 2. 의존성 설치 정책 (`pnpm-workspace.yaml`)
@@ -20,25 +20,26 @@
 
 ## 3. Claude Code 설정 (`.claude/`)
 
-| 파일                                             | 역할                                                                                                                                                                    |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `settings.json`                                  | 훅 등록, 권한(규칙 파일 편집은 확인, `git add -A` 금지, 검증 명령 허용)                                                                                                 |
-| `hooks/lint-edited.mjs`                          | PostToolUse(Edit·Write): 고친 파일에 eslint + 구조 + 우회 표식 검사. 실패 시 exit 2 로 Claude 에게 오류를 돌려준다                                                      |
-| `hooks/verify-on-stop.mjs`                       | Stop: ts/tsx 를 바꿨으면 typecheck + 관련 테스트. 실패하면 한 번 더 일하게 한다(무한 반복 방지 `stop_hook_active`)                                                      |
-| `hooks/review-gate.mjs`                          | Stop: 이번 diff 를 `agents/reviewer.md` 기준으로 `claude -p`(읽기 전용) 리뷰, FAIL 이면 종료를 막는다. 같은 diff 는 다시 보지 않는다. CLI 실패 시 경고만(docs/rules.md) |
-| `rules/*.md`                                     | 경로별 규칙. 해당 경로 파일을 열면 자동으로 붙는다                                                                                                                      |
-| `skills/new-entity`, `new-feature`, `new-screen` | 새 코드를 만드는 절차                                                                                                                                                   |
-| `agents/reviewer.md`                             | 읽기 전용 리뷰어. lint 가 못 보는 것(근본 원인, 중복 판단)을 본다                                                                                                       |
+| 파일                                                             | 역할                                                                                                                                                                    |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `settings.json`                                                  | 훅 등록, 권한(규칙 파일 편집은 확인, `git add -A`·`.env` 읽기 금지, 검증 명령 허용)                                                                                     |
+| `hooks/lint-edited.mjs`                                          | PostToolUse(Edit·Write): 고친 파일에 eslint + 구조 + 우회 표식 검사. 실패 시 exit 2 로 Claude 에게 오류를 돌려준다                                                      |
+| `hooks/verify-on-stop.mjs`                                       | Stop: ts/tsx 를 바꿨으면 typecheck + 관련 테스트. 실패하면 한 번 더 일하게 한다(무한 반복 방지 `stop_hook_active`)                                                      |
+| `hooks/review-gate.mjs`                                          | Stop: 이번 diff 를 `agents/reviewer.md` 기준으로 `claude -p`(읽기 전용) 리뷰, FAIL 이면 종료를 막는다. 같은 diff 는 다시 보지 않는다. CLI 실패 시 경고만(docs/rules.md) |
+| `rules/*.md`                                                     | 경로별 규칙. 해당 경로 파일을 열면 자동으로 붙는다                                                                                                                      |
+| `skills/new-upstream`, `new-entity`, `new-feature`, `new-screen` | 새 코드를 만드는 절차                                                                                                                                                   |
+| `agents/reviewer.md`                                             | 읽기 전용 리뷰어. lint 가 못 보는 것(근본 원인, 중복 판단)을 본다                                                                                                       |
 
 훅은 Node 스크립트라 추가 런타임(python 등)이 필요 없다.
 
 ## 4. git 훅 (lefthook)
 
-`pnpm install` 때 `prepare` 가 `lefthook install` 을 실행한다.
+`pnpm install` 때 `prepare` 가 `lefthook install` 을 실행한다(`.git` 이 있을 때만).
 
 - pre-commit: 스테이징된 파일에 prettier + eslint(고칠 수 있는 것은 고쳐서 다시 스테이징), 우회 표식 검사
 - pre-push: `pnpm verify`
 
 ## 5. CI
 
-저장소 루트의 GitHub Actions(`.github/workflows/`)가 `pnpm verify` → `pnpm build` → `pnpm e2e` 를 돈다.
+`.github/workflows/ci.yml` 이 main push·PR 마다 `pnpm install --frozen-lockfile` → `pnpm verify` 를 돈다.
+e2e(`pnpm e2e`)는 CI 에 없다. UI 를 바꿨으면 로컬에서 돌린다 — 카카오 요청은 테스트가 `page.route` 로 가로채 고정 응답을 주므로 실제 키가 필요 없다(`playwright.config.ts`).

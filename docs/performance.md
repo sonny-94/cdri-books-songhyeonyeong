@@ -1,81 +1,41 @@
-# 스트리밍 SSR 측정
+# 성능
 
-`e2e/streaming.spec.ts` 가 측정하고 `[measure]` 줄로 출력한다. 운영 빌드(`next build && next start`) + mock-api, 로컬(Apple Silicon) 기준.
-수치가 크게 달라지면 이 표를 갱신한다. 테스트는 수치가 아니라 **관계**(껍데기 < 가장 빠른 섹션 < 느린 섹션, 재요청 0)를 단언하므로 기계가 달라도 깨지지 않는다.
+이 앱이 성능을 위해 하는 일과 그 이유. 측정 수치는 두지 않는다 — 기준이 되는 것은 아래 규칙이다.
 
-## ①② 껍데기와 섹션 도착 시각
+## 1. 첫 화면: 검색 결과 첫 페이지까지 서버가 그린다
 
-업스트림 지연: 요약(`?done=true`) 600ms, 목록 1500ms. `/todos` 를 받아 HTML 스트림에서 표지가 나타난 시각.
+- view 는 서버 컴포넌트라 헤더·제목·레이아웃·검색창이 HTML 로 나간다.
+- 검색어가 있는 URL(새로고침·공유 링크)이면 view 가 첫 페이지(10건)를 서버에서 카카오로 직접 받아 결과까지 HTML 에 넣는다(`prefetchFirstPage` + `HydrationBoundary`). 빈 화면 → 스켈레톤 → 결과의 두 단계를 거치지 않고, 서버는 프록시를 거치지 않아 왕복이 하나 준다.
+- 대가: 첫 바이트가 카카오 응답(`KAKAO_API_TIMEOUT_MS` 상한)을 기다린다. 실패하면 결과 영역만 `SearchResultsClientOnly`(`ssr: false`)로 브라우저가 다시 받는다.
+- 브라우저는 같은 쿼리 키로 서버 데이터를 이어받는다. `staleTime` 60초 안이라 hydrate 직후 다시 요청하지 않고, 다음 페이지부터 프록시로 받는다.
+- 찜 목록은 `next/dynamic` `ssr: false`(`WishlistBooksClientOnly`)로 브라우저에서 처음 그리고, 그동안 `loading` 스켈레톤이 자리를 지킨다.
 
-| 측정                     | 1회차  | 2회차  |
-| ------------------------ | ------ | ------ |
-| 첫 바이트(TTFB)          | 17ms   | 14ms   |
-| 껍데기(`<h1>할 일</h1>`) | 36ms   | 84ms   |
-| 요약 섹션                | 699ms  | 710ms  |
-| 목록 섹션                | 1595ms | 1592ms |
+## 2. 무한 스크롤
 
-- 껍데기는 업스트림을 기다리지 않는다(가장 빠른 업스트림 600ms 보다 먼저).
-- 요약은 목록을 기다리지 않고 자기 데이터가 오자마자(≈600ms + 렌더) 스트리밍된다. 섹션마다 Suspense 를 둔 결과다.
-- `await prefetch` 로 바꾸면 껍데기까지 ≈1500ms 뒤에 온다(가장 느린 업스트림이 첫 바이트를 막는다).
+- 검색 결과는 `useSuspenseInfiniteQuery` 로 10개씩 받는다(`BOOK_PAGE_SIZE`). `is_end` 거나 API 상한(50페이지)이면 더 부르지 않는다.
+- 목록 끝 감지는 `shared/ui/InfiniteScrollTrigger` 의 `IntersectionObserver`(`rootMargin` 아래 200px) — 스크롤 이벤트마다 레이아웃을 계산하지 않고, 끝에 닿기 조금 전에 다음 페이지를 시작한다.
+- 다음 페이지가 없거나 불러오는 중이면(`!hasNextPage || isFetchingNextPage`) 관찰을 끊는다. 같은 페이지를 두 번 부르지 않는다.
+- 찜 목록도 같은 트리거로 10개씩 이어 그린다(데이터는 이미 localStorage 에 있고, 그리는 양만 나눈다).
 
-## ③ hydrate 뒤 재요청
+## 3. 검색 조건이 바뀔 때
 
-| 측정                                    | 값      |
-| --------------------------------------- | ------- |
-| 첫 진입 후 브라우저 → `/api/proxy` 요청 | **0건** |
+- `SearchResults` 는 `useDeferredValue(filter)` 로 새 결과가 도착할 때까지 이전 결과를 그대로 보여 준다. 검색마다 스켈레톤으로 깜빡이지 않는다.
+- 같은 조건의 결과는 `staleTime` 60초 동안 캐시에서 바로 그린다(뒤로 가기·같은 검색어 재검색). 창 포커스 때 다시 받지 않는다(`refetchOnWindowFocus: false`) — `shared/query/query-client.ts`.
+- 재시도는 다시 보내서 나아질 수 있는 실패(network·timeout·server)만 1회. 4xx 는 다시 보내지 않는다.
 
-서버가 시작한 요청을 클라이언트가 이어받고(pending dehydrate), `staleTime` 60초라 hydrate 직후 다시 받지 않는다.
+## 4. 이미지
 
-## ④ 이동별 업스트림 호출 수
+- 표지는 `next/image`(`entities/book/ui/BookThumbnail`)로 그린다. `width`·`height` 를 주고 `sizes` 를 실제 표시 폭(`${width}px`)으로 정해 필요한 크기의 이미지만 받는다. 기본 lazy 로딩이라 화면 밖 표지는 받지 않는다.
+- 허용 호스트는 `next.config.ts` 의 `images.remotePatterns`(`search1.kakaocdn.net`) 하나.
+- 썸네일이 없는 책은 같은 크기의 회색 칸으로 자리를 지켜 목록 줄 높이가 흔들리지 않는다(레이아웃 이동 없음).
 
-`/todos` 한 번 렌더 = 섹션 2개 = 업스트림 2회.
+## 5. 폰트
 
-| 이동                                     | 업스트림 호출 |
-| ---------------------------------------- | ------------- |
-| `/` 에서 링크로 `/todos`                 | 2             |
-| 뒤로 가기(`/`)                           | 0             |
-| 앞으로 가기(`/todos`)                    | 0             |
-| 같은 세션에서 `/` → 다시 링크로 `/todos` | 2             |
-| 새로고침                                 | 2             |
+- `next/font/google` 의 Noto Sans KR(쓰는 굵기 300·500·700만)을 `display: 'swap'` 으로 self-host 한다(`app/layout.tsx`). 외부 폰트 요청이 첫 렌더를 막지 않는다.
 
-- 뒤로·앞으로 가기는 Next 라우터가 방문 기록의 결과를 재사용해 서버를 부르지 않는다.
-- 링크로 다시 들어가면 동적 페이지라 서버가 다시 렌더한다(Next 16 기본 `staleTimes.dynamic` = 0). `cacheComponents` 를 끈 뒤(2026-11-27)에도 같은 수치다. 서버 QueryClient 는 요청마다 새로 만들어지므로 브라우저 캐시(staleTime)와 무관하게 업스트림을 부른다.
-- 목록의 상세 링크는 `prefetch={false}` 다. 상세는 본문을 기다려 그리는 동적 페이지(loading 경계 없음)라, 기본 prefetch 면 화면에 보이는 항목마다 상세 전체를 미리 렌더해 업스트림을 부른다(측정: 링크로 /todos 이동 시 2 → 5회).
-- **판단: `staleTimes` 는 기본값 유지.** 링크 이동마다 최신 데이터를 보는 것이 맞고, 중복 호출(같은 렌더에서 같은 키 2번)은 없다. 업스트림 부하가 문제가 되면 `next.config.ts` 의 `experimental.staleTimes.dynamic` 을 늘리는 것을 그때 검토한다(그만큼 링크 이동 때 오래된 화면을 본다).
+## 6. 하지 않는 것
 
-## ⑤ 봇에게도 스트리밍하나 (SEO 본문)
-
-확인 방법: 운영 빌드(`next start`) + mock-api(목록 지연 800ms, 요약 300ms)에 네이버 Yeti·Googlebot·일반 Chrome User-Agent 로 `curl -A "<UA>"` 를 보내고,
-HTML 에서 본문 문자열의 위치와 스트리밍 숨김 조각(`<div hidden id="S:…">`) 개수·순서를 본다.
-
-| 페이지                                | UA                        | 상태    | 첫 바이트 / 전체 | 본문 위치                                         |
-| ------------------------------------- | ------------------------- | ------- | ---------------- | ------------------------------------------------- |
-| `/todos/1`(본문 await, Suspense 없음) | Yeti / Googlebot / Chrome | 200     | 8~80ms / 같음    | **제자리**(숨김 조각 0개), `<title>` 있음         |
-| `/todos`(섹션 스트리밍)               | Yeti                      | 200     | 19ms / 828ms     | 숨김 조각 2개 **뒤**(문서 끝에서 JS 로 끼워 넣음) |
-| `/todos`                              | Chrome                    | 200     | 6ms / 813ms      | 같음                                              |
-| `/todos/999`                          | Yeti / Chrome             | **404** |                  | not-found 화면                                    |
-
-- Next 는 봇 User-Agent 에도 Suspense 내용을 스트리밍한다. htmlLimitedBots 봇에게 막고 기다리는 것은 메타데이터뿐이다(아래 재측정).
-
-### 상세를 Suspense 로 감쌌을 때(현재 상태, 2026-11-27)
-
-`app/todos/[id]/page.tsx` 는 `generateMetadata` 에서 await(404 판단·메타데이터)하고 본문은 Suspense 안에서 같은 조회로 스트리밍한다.
-
-| UA               | `/todos/1`                            | `/todos/999`, `/todos/abc`         | 업스트림 호출(`/todos/1`) |
-| ---------------- | ------------------------------------- | ---------------------------------- | ------------------------- |
-| Yeti(봇)         | 200, 본문 HTML 제자리, `<title>` 있음 | **404**                            | 1                         |
-| Chrome(브라우저) | 200, 본문 숨김 조각, `<title>` 있음   | **200** + not-found 화면 + noindex | 1                         |
-
-- 봇(`htmlLimitedBots`)에게는 Next 가 다 그린 뒤 보내서 404 와 본문 제자리가 나온다. 일반 브라우저에는 메타데이터까지 스트리밍해 상태가 먼저 200 이 된다.
-- 본문을 Suspense 밖에 두면(직전 커밋 a0d890c) 모든 UA 에서 404·본문 제자리였다.
-
-### 재측정 — 봇에게 무엇이 제자리로 가나 (2026-11-27, 상세 본문 Suspense 유지, mock 지연 목록 500ms·요약 200ms)
-
-| 페이지                                            | Yeti(htmlLimitedBots)              | Googlebot   | Chrome      |
-| ------------------------------------------------- | ---------------------------------- | ----------- | ----------- |
-| `/todos/1` — 본문이 generateMetadata 와 같은 조회 | 제자리(숨김 조각 0), 404 판단 가능 | 숨김 조각 3 | 숨김 조각 3 |
-| `/todos` — 메타데이터와 무관한 섹션               | **숨김 조각 2(스트리밍)**          | 숨김 조각 2 | 숨김 조각 2 |
-
-- htmlLimitedBots 봇에게 Next 가 기다리는 것은 **메타데이터뿐**이다. 상세 본문이 Yeti 에게 제자리로 간 것은 본문이 메타데이터와 같은 조회라서 메타데이터를 기다리는 동안 이미 준비됐기 때문이다.
-- Googlebot 은 htmlLimitedBots 가 아니고(JS 실행) 스트리밍을 받는다.
-- 비JS 크롤러에 꼭 노출해야 하는 본문만 generateMetadata 와 같은 조회를 쓰게 하거나 Suspense 밖에 둔다(docs/data-flow.md §5).
+- 스크롤 이벤트 + `getBoundingClientRect` 로 끝 감지.
+- 검색 조건이 바뀔 때마다 목록을 비우고 스켈레톤으로 다시 그리기.
+- `<img>` 로 원본 크기 표지 받기, 크기 없는 이미지로 줄 높이 흔들기.
+- 측정 없이 `useMemo`·`memo` 를 덧대기 — 느린 곳을 확인한 뒤에만 둔다.
