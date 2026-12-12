@@ -82,5 +82,5 @@ lint 가 막는 것은 아래 표의 금지 항목이고(`no-restricted-syntax`,
 
 ### 컴포넌트·파일
 
-- 컴포넌트는 화면에서의 역할을 말하는 명사(PascalCase): `SearchResultList`, `WishlistToggle`, `SearchResultsClientOnly`. 파일 이름 = 컴포넌트 이름(lint).
+- 컴포넌트는 화면에서의 역할을 말하는 명사(PascalCase): `SearchResultList`, `WishlistToggle`, `WishlistBooksClientOnly`. 파일 이름 = 컴포넌트 이름(lint).
 - `.ts` 파일 이름은 주된 export 의 kebab-case: `book-repository.ts` → `bookRepository`, `use-book-search.ts` → `useBookSearch`.

@@ -56,10 +56,10 @@ src/
 
 ```
 첫 페이지(서버 렌더)
-  /?q=… ─▶ BookSearchView(서버) ─ URL 파싱 ─ prefetchFirstPage
+  /?q=… ─▶ BookSearchView(서버) ─ URL 파싱 ─ fetchInfiniteQuery
               getServerKakaoApi() ── Authorization: KakaoAK <키> ──▶ dapi.kakao.com
               성공 → 결과를 HTML 로 그리고 캐시를 HydrationBoundary 로 브라우저에 넘김
-              실패 → 결과 영역만 브라우저가 프록시로 다시 받음(SearchResultsClientOnly)
+              실패 → 에러를 던져 app/error.tsx
 
 다음 페이지·새 검색(브라우저)                         서버(Next route handler)
 kakaoAxios ── GET /api/proxy/kakao/v3/search/book ──▶ 허용 목록 검사 → Authorization: KakaoAK <키> → dapi.kakao.com
@@ -91,7 +91,6 @@ widgets/search-results useSuspenseInfiniteQuery → BookRow 목록
 | `src/shared/ui/InfiniteScrollTrigger`                | IntersectionObserver 로 목록 끝에서 다음 페이지 요청               |
 | `src/server/upstream.ts`, `upstreams.ts`, `env.ts`   | 프록시 전달·허용 목록·환경 변수 검증(시간 초과 504, 연결 실패 502) |
 | `src/server/kakao-api.ts`                            | 서버에서 카카오를 직접 부르는 인스턴스(첫 페이지 서버 렌더용)      |
-| `src/views/book-search/prefetch-first-page.ts`       | 첫 페이지 prefetch. 실패하면 로그·쿼리 제거 후 브라우저로 넘김     |
 
 ## 라이브러리 선택 이유
 

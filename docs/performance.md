@@ -5,8 +5,8 @@
 ## 1. 첫 화면: 검색 결과 첫 페이지까지 서버가 그린다
 
 - view 는 서버 컴포넌트라 헤더·제목·레이아웃·검색창이 HTML 로 나간다.
-- 검색어가 있는 URL(새로고침·공유 링크)이면 view 가 첫 페이지(10건)를 서버에서 카카오로 직접 받아 결과까지 HTML 에 넣는다(`prefetchFirstPage` + `HydrationBoundary`). 빈 화면 → 스켈레톤 → 결과의 두 단계를 거치지 않고, 서버는 프록시를 거치지 않아 왕복이 하나 준다.
-- 대가: 첫 바이트가 카카오 응답(`KAKAO_API_TIMEOUT_MS` 상한)을 기다린다. 실패하면 결과 영역만 `SearchResultsClientOnly`(`ssr: false`)로 브라우저가 다시 받는다.
+- 검색어가 있는 URL(새로고침·공유 링크)이면 view 가 첫 페이지(10건)를 서버에서 카카오로 직접 받아 결과까지 HTML 에 넣는다(`fetchInfiniteQuery` + `HydrationBoundary`). 빈 화면 → 스켈레톤 → 결과의 두 단계를 거치지 않고, 서버는 프록시를 거치지 않아 왕복이 하나 준다.
+- 대가: 첫 바이트가 카카오 응답(`KAKAO_API_TIMEOUT_MS` 상한)을 기다린다. 실패하면 `app/error.tsx` 가 보인다.
 - 브라우저는 같은 쿼리 키로 서버 데이터를 이어받는다. `staleTime` 60초 안이라 hydrate 직후 다시 요청하지 않고, 다음 페이지부터 프록시로 받는다.
 - 찜 목록은 `next/dynamic` `ssr: false`(`WishlistBooksClientOnly`)로 브라우저에서 처음 그리고, 그동안 `loading` 스켈레톤이 자리를 지킨다.
 

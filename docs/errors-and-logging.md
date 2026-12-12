@@ -29,7 +29,7 @@
 ## 3. 어디서 잡나
 
 ```
-page.tsx → View(서버)          ← 첫 페이지 prefetch 실패는 여기서 던지지 않는다: 로그 + 쿼리 제거 → *ClientOnly 폴백
+page.tsx → View(서버)          ← 첫 페이지 fetch 실패는 여기서 던진다 → app/error.tsx
  └ SectionErrorBoundary       ← 영역 하나의 실패 (useSuspenseInfiniteQuery 실패, 다음 페이지 실패 포함)
      └ HydrationBoundary(서버 성공) 또는 *ClientOnly(서버 실패·브라우저 저장소) → Suspense
          └ Widget
@@ -42,7 +42,7 @@ app/not-found.tsx             ← 없는 경로
 - "다시 시도"는 `useQueryErrorResetBoundary().reset()` 으로 쿼리 에러를 지운 뒤 `retry()` 로 영역을 다시 그린다. reset 없이 retry 만 하면 캐시에 남은 에러가 그대로 다시 던져진다.
 - 검색 결과 영역의 경계는 `key` 에 검색 조건을 넣는다. 다른 검색어로 검색하면 이전 실패 화면이 남지 않는다.
 - 페이지 전체를 실패시키지 말고, 실패할 수 있는 데이터 영역마다 `SectionErrorBoundary` 를 둔다. 헤더·검색창은 결과 영역이 실패해도 그대로 쓸 수 있어야 한다.
-- **서버 첫 페이지 실패**: `prefetchInfiniteQuery` 는 실패해도 던지지 않는다. `prefetchFirstPage` 가 상태를 보고 `logError`(`first page prefetch failed`, scope `book-search`)로 남긴 뒤 실패한 쿼리를 지우고 `SearchResultsClientOnly` 로 폴백한다. 실패를 dehydrate 해 넘기지 않고(기본 `dehydrate` 는 성공한 쿼리만), 브라우저가 프록시로 다시 받아 그래도 실패하면 그 영역 경계가 보여 준다.
+- **서버 첫 페이지 실패**: `BookSearchView` 의 `fetchInfiniteQuery` 가 던지고 `app/error.tsx` 가 받는다(로그도 거기서). 폴백 분기는 두지 않는다.
 - 경계는 실패를 `logError` 로 한 번 남긴다(`section failed`, `route failed`). 운영 환경에서 서버 컴포넌트 에러는 메시지가 가려지고 `digest` 만 오므로 digest 를 같이 남긴다.
 
 ## 4. 401 과 화면 처리

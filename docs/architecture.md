@@ -15,11 +15,11 @@ src/
     api/proxy/[upstream]/[...path]/     카카오 프록시 route (server/upstream 으로 전달)
     layout.tsx, error.tsx, global-error.tsx, not-found.tsx, globals.css
   views/                                화면 = 서버 컴포넌트
-    book-search/                        BookSearchView(async, URL 읽기) · prefetch-first-page(서버 첫 페이지)
+    book-search/                        BookSearchView(async, URL 읽기·서버 첫 페이지)
     wishlist/                           WishlistView
   widgets/                              화면 영역 = 여러 feature·entity 조합
     app-header/                         AppHeader (로고·내비게이션)
-    search-results/                     SearchResults · SearchResultList · SearchResultsClientOnly
+    search-results/                     SearchResults · SearchResultList
     wishlist-books/                     WishlistBooks · WishlistBooksClientOnly
   features/                             사용자 행동 하나
     search-books/                       SearchBooks, hooks/use-book-search·use-search-history,
@@ -42,7 +42,7 @@ design-tokens/                          Tailwind 4 토큰·기본·컴포넌트 
 | shared    |   ❌   |   ❌    |    ❌    |    ❌    |   ✅   |   ❌   |
 | server    |   ❌   |   ❌    |    ❌    |    ❌    |   ✅   |   ✅   |
 
-views 는 entity 를 import 한다 — `BookSearchView` 는 `bookQueries.search(filter, getServerKakaoApi())` 로 첫 페이지를 서버에서 받는다(docs/data-flow.md §5). 서버에서 쓰면 안 되는 것은 브라우저 인스턴스 `kakaoAxios` 하나인데, 이건 import 규칙이 아니라 런타임 가드(`typeof window`, 환경 경계 파일)가 원인을 알려 주며 멈춘다. `server/` 는 레이어 규칙대로 shared 만 import 한다(`server/kakao-api.ts` 는 `shared/axios/create-axios` 의 `createAxios`·`Api`).
+views 는 entity 를 import 한다 — `BookSearchView` 는 `bookQueries.search(filter, getServerKakaoApi())` 로 첫 페이지를 서버에서 받는다(docs/data-flow.md §5). 서버에서 쓰면 안 되는 것은 브라우저 인스턴스 `kakaoAxios`(상대 경로) 하나다 — 서버 코드는 `getServerKakaoApi()` 를 넘긴다. `server/` 는 레이어 규칙대로 shared 만 import 한다(`server/kakao-api.ts` 는 `shared/axios/create-axios` 의 `createAxios`·`Api`).
 
 **왜 이렇게 나누나**
 
@@ -72,7 +72,7 @@ views 는 entity 를 import 한다 — `BookSearchView` 는 `bookQueries.search(
 
 | 폴더               | 내용                                                                                                                                                                                                                                                                   |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `shared/axios`     | `create-axios.ts`(axios.create 는 여기만, 카카오 에러 바디 → `AppError`), `kakao-axios.ts`(브라우저 인스턴스, baseURL `/api/proxy/kakao`, 서버에서 불리면 에러)                                                                                                        |
+| `shared/axios`     | `create-axios.ts`(axios.create 는 여기만, 카카오 에러 바디 → `AppError`), `kakao-axios.ts`(브라우저 인스턴스, baseURL `/api/proxy/kakao`, 브라우저 전용)                                                                                                               |
 | `shared/error`     | `AppError`, `classifyError`, `kindFromStatus`                                                                                                                                                                                                                          |
 | `shared/log`       | 로거(이 앱의 유일한 console 사용처)                                                                                                                                                                                                                                    |
 | `shared/query`     | `getQueryClient`(기본값, 재시도 정책)                                                                                                                                                                                                                                  |
