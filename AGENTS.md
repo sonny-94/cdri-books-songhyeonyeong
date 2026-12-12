@@ -86,7 +86,7 @@ widgets/features               useSuspenseQuery(xQueries.y(...)), mutation 은 x
 - mutation 은 **요청 단위 낙관적 업데이트**: 바꾼 항목만 바꾸고, 실패하면 그 항목만 되돌린다(`features/toggle-todo`).
 - URL 상태는 **nuqs** 로만. parser 는 feature `model/` 에 하나 두고 서버(loader)와 클라이언트(hook)가 같이 쓴다. `window.history` 를 직접 만지지 않는다.
 - **인증 토큰은 httpOnly 쿠키에만.** 헤더는 `src/server/auth.ts` 의 `getAuthHeaders()` 한 곳에서 만들고 프록시만 쓴다. 401 갱신·재시도도 프록시가 한다.
-- 환경 변수는 `src/server/env.ts`(서버 전용)와 `src/shared/config/public-env.ts`(NEXT_PUBLIC)에서만 읽는다(zod 검증). 비밀을 `NEXT_PUBLIC_` 에 넣지 않는다.
+- 환경 변수는 `src/server/env.ts`(서버 전용) 한 곳에서만 읽는다(zod 검증). 카카오 REST API 키를 `NEXT_PUBLIC_` 에 넣지 않는다.
 
 ## 에러·로그
 

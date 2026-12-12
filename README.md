@@ -7,8 +7,8 @@ Next.js 16(App Router) + TanStack Query 5 + zod 4 + nuqs + Tailwind 4 스타터.
 
 ```bash
 pnpm install
-cp .env.example .env.local   # 실제 백엔드가 있으면 NEXT_PUBLIC_MAIN_API_BASE_URL·AUTH_API_BASE_URL 수정, 없으면 이 줄 생략(mock-api 사용)
-pnpm dev                     # http://localhost:3000/todos
+cp .env.example .env   # KAKAO_REST_API_KEY 에 카카오 REST API 키를 넣는다
+pnpm dev               # http://localhost:3000
 ```
 
 ## 매일 쓰는 명령

@@ -252,18 +252,14 @@ export const todoKeys = {
 
 ## 9. 환경 변수
 
-| 변수                            | 범위                          | 정의                                                      |
-| ------------------------------- | ----------------------------- | --------------------------------------------------------- |
-| `NEXT_PUBLIC_MAIN_API_BASE_URL` | 서버·브라우저(빌드 때 들어감) | 공개 API `main` 주소 — `shared/config/public-env.ts`      |
-| `AUTH_API_BASE_URL`             | 서버                          | 인증 API `auth` 주소(프록시가 부름) — `src/server/env.ts` |
-| `AUTH_API_TIMEOUT_MS`           | 서버                          | 인증 API 타임아웃(기본 5000)                              |
+| 변수                   | 범위 | 정의                                                          |
+| ---------------------- | ---- | ------------------------------------------------------------- |
+| `KAKAO_API_BASE_URL`   | 서버 | 카카오 Open API 주소(프록시가 부름) — `src/server/env.ts`     |
+| `KAKAO_API_TIMEOUT_MS` | 서버 | 카카오 API 타임아웃                                           |
+| `KAKAO_REST_API_KEY`   | 서버 | REST API 키. 프록시가 `Authorization: KakaoAK <키>` 로 붙인다 |
 
-업스트림을 추가하면 공개 API 는 `NEXT_PUBLIC_<NAME>_API_BASE_URL`, 인증 API 는 `<NAME>_API_BASE_URL`·`<NAME>_API_TIMEOUT_MS` 가 늘어난다(§3).
-
-- `process.env` 는 두 파일에서만 읽고 zod 로 검증한다(lint). 틀리면 어떤 키가 틀렸는지 알려 주며 실패한다.
-  - `src/server/env.ts` — 서버 전용(인증 업스트림 주소). 함수 안에서 읽어 빌드 때는 필요 없다.
-  - `src/shared/config/public-env.ts` — `NEXT_PUBLIC_*`(공개 API 주소). Next 는 `process.env.NEXT_PUBLIC_X` 를 **글자 그대로** 써야 빌드 때 치환하므로 키를 하나씩 적는다. **빌드 환경에 있어야 한다.**
-- 비밀은 절대 `NEXT_PUBLIC_` 에 넣지 않는다.
+- `process.env` 는 `src/server/env.ts` 한 곳에서만 읽고 zod 로 검증한다(lint). 틀리면 어떤 키가 틀렸는지 알려 주며 실패한다. 함수 안에서 읽어 빌드 때는 필요 없다.
+- 브라우저는 키를 모른다. `NEXT_PUBLIC_` 변수는 쓰지 않는다(비밀이 번들에 들어간다).
 - 로컬 값은 `.env.local`(git 무시). 예시는 `.env.example`.
 
 ## 10. 새 엔드포인트 추가 순서
