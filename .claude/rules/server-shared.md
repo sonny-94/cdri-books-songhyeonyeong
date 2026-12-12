@@ -11,7 +11,7 @@ paths:
 - 인터셉터는 분류만 한다. 알림·console·화면 이동, baseURL 을 보고 갈라지는 분기 금지.
 - `fetch` 는 `server/upstream.ts`(프록시 전달)에서만.
 - 업스트림 인증 헤더는 `server/auth.ts` 한 곳(`getKakaoHeaders()`), 쓰는 곳은 프록시(`server/upstream.ts`)와 서버 인스턴스(`server/kakao-api.ts`). 프록시가 부를 수 있는 경로는 `server/upstreams.ts` 의 `routes` 허용 목록.
-- `typeof window` 분기는 환경 경계 파일(`kakao-axios.ts`, `shared/log`, `query-client.ts`)만.
+- `typeof window` 분기는 환경 경계 파일(`shared/log`, `query-client.ts`)만.
 - shared 는 도메인 단어를 모른다. 도메인이 생기면 entities 로. 브라우저 저장소는 `shared/lib/storage-store.ts`(키·스키마는 쓰는 슬라이스가 정한다).
 - 에러 판단은 `classifyError` 하나(axios 에러·ZodError·AppError). 메시지 문자열로 분기하지 않는다.
 - `console` 은 `shared/log` 에서만. 로그 필드는 원시값만(에러 객체·바디·헤더 금지).

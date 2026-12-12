@@ -25,8 +25,6 @@ type CreateAxiosOptions = {
   timeoutMs: number
   /** 모든 요청에 붙일 헤더(서버 인스턴스의 Authorization) */
   headers?: Record<string, string>
-  /** 요청 직전 검사(예: 브라우저 전용 인스턴스가 서버에서 불렸는지) */
-  beforeRequest?: (config: AxiosRequestConfig) => void
   /** 전송 방식. 기본 'fetch'. 테스트에서 네트워크 없이 인터셉터만 시험할 때 바꾼다. */
   adapter?: AxiosRequestConfig['adapter']
 }
@@ -49,7 +47,6 @@ export function createAxios({
   baseURL,
   timeoutMs,
   headers,
-  beforeRequest,
   adapter = 'fetch',
 }: CreateAxiosOptions): Api {
   const instance = axios.create({
@@ -58,13 +55,6 @@ export function createAxios({
     headers: { accept: 'application/json', ...headers },
     adapter,
   })
-
-  if (beforeRequest) {
-    instance.interceptors.request.use((config) => {
-      beforeRequest(config)
-      return config
-    })
-  }
 
   instance.interceptors.response.use(undefined, (error: unknown) => {
     if (isAxiosError<unknown>(error) && error.response) {

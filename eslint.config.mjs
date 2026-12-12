@@ -206,7 +206,7 @@ const SYNTAX = {
     selector:
       ":matches(UnaryExpression[operator='typeof'][argument.name=/^(window|document)$/], ImportSpecifier[imported.name='isServer'])",
     message:
-      '공용 코드(widgets·features·entities·shared)에서 서버/브라우저 분기(typeof window, isServer)를 하지 않는다. 서버 일은 src/server·view, 브라우저 일은 클라이언트 컴포넌트·effect 로 나눈다. 환경 경계 파일 3곳만 예외(eslint.config.mjs ENV_BOUNDARY_FILES).',
+      '공용 코드(widgets·features·entities·shared)에서 서버/브라우저 분기(typeof window, isServer)를 하지 않는다. 서버 일은 src/server·view, 브라우저 일은 클라이언트 컴포넌트·effect 로 나눈다. 환경 경계 파일 2곳만 예외(eslint.config.mjs ENV_BOUNDARY_FILES).',
   },
   // 명명 규칙(docs/conventions.md §5): 함수 이름은 하는 일을 드러내는 동사 + 대상. 모호한 동사·접미사는 쓰지 않는다.
   vagueVerbName: {
@@ -287,7 +287,6 @@ function restrictedSyntax({
 const ENV_NEUTRAL_LAYERS = ['widgets', 'features', 'entities', 'shared']
 // 설계상 환경 경계인 파일. 여기만 typeof window / isServer 를 쓴다. 늘리려면 docs/rules.md 에 이유를 적는다.
 const ENV_BOUNDARY_FILES = [
-  'src/shared/axios/kakao-axios.ts', // 서버 렌더 중 브라우저 전용 인스턴스 오용을 에러로 멈춤(주소 분기 아님)
   'src/shared/log/index.ts', // 서버는 JSON 한 줄, 브라우저는 console
   'src/shared/query/query-client.ts', // 서버는 요청마다, 브라우저는 탭마다 QueryClient
 ]
