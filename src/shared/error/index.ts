@@ -1,2 +1,2 @@
-export { AppError, type AppErrorKind } from './app-error'
+export { AppError } from './app-error'
 export { classifyError, kindFromStatus } from './classify-error'
