@@ -6,6 +6,7 @@ import { useEffect } from 'react'
 
 import { classifyError } from '@/shared/error'
 import { logError, logger } from '@/shared/log'
+import { Button } from '@/shared/ui/Button'
 
 const log = logger.child('section-error')
 
@@ -29,19 +30,19 @@ function Fallback({ title, error, retry }: Props & ErrorInfo) {
   }, [error, title])
 
   return (
-    <section role="alert" className="rounded border border-red-200 bg-red-50 p-4 text-sm">
-      {title ? <h2 className="font-semibold">{title}</h2> : null}
-      <p className="mt-1">{message}</p>
-      <button
-        type="button"
-        className="mt-3 rounded border px-3 py-1"
+    <section role="alert" className="flex flex-col items-center gap-3 py-30 text-center">
+      {title ? <h2 className="typo-title3 text-fg-primary">{title}</h2> : null}
+      <p className="typo-caption text-fg-secondary">{message}</p>
+      <Button
+        variant="outline"
+        size="sm"
         onClick={() => {
           reset()
           retry()
         }}
       >
         다시 시도
-      </button>
+      </Button>
     </section>
   )
 }

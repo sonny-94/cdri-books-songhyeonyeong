@@ -7,7 +7,7 @@ export type AppErrorKind =
   | 'network' // 요청이 서버에 닿지 못함(오프라인, DNS, 연결 거부)
   | 'timeout' // 정해진 시간 안에 응답 없음
   | 'validation' // 400 — 요청 값이 틀림
-  | 'unauthorized' // 401 — 로그인 필요/세션 만료
+  | 'unauthorized' // 401 — 업스트림 인증 실패(카카오 REST API 키 오류)
   | 'forbidden' // 403
   | 'not_found' // 404
   | 'business' // 2xx 인데 응답 봉투의 code 가 성공이 아님(업무 규칙 위반)

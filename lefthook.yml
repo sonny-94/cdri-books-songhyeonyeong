@@ -1,4 +1,4 @@
-# git 훅. pnpm install 의 prepare 단계에서 설치된다(이 폴더가 git 저장소 루트일 때만).
+# git 훅. pnpm install 의 prepare 단계에서 설치된다(.git 이 있을 때만).
 # 훅을 건너뛰는 --no-verify 는 쓰지 않는다. 막히면 원인을 고친다.
 pre-commit:
   parallel: true

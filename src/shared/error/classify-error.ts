@@ -21,7 +21,7 @@ const MESSAGES: Record<AppErrorKind, string> = {
   network: '네트워크에 연결할 수 없습니다. 연결을 확인한 뒤 다시 시도해 주세요.',
   timeout: '응답이 늦어지고 있습니다. 잠시 뒤 다시 시도해 주세요.',
   validation: '입력한 값을 확인해 주세요.',
-  unauthorized: '로그인이 필요합니다. 다시 로그인해 주세요.',
+  unauthorized: '검색 서비스 인증에 실패했습니다. 잠시 후 다시 시도해 주세요.',
   forbidden: '이 작업을 할 권한이 없습니다.',
   not_found: '요청한 항목을 찾을 수 없습니다.',
   business: '요청을 처리할 수 없습니다.',
