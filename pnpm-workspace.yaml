@@ -1,0 +1,24 @@
+# pnpm 설정 — 이유는 docs/tooling.md "의존성 설치 정책" 참고.
+
+# lockfile 의 settings 에 기록되는 값은 여기서 고정한다. 개인 PC 의 전역 pnpm 설정에 따라 lockfile 이 달라지면
+# CI 의 `pnpm install --frozen-lockfile` 이 ERR_PNPM_LOCKFILE_CONFIG_MISMATCH 로 실패한다.
+# false: peer 의존성은 package.json 에 명시적으로 적는다(예: vitest 의 vite).
+autoInstallPeers: false
+
+# 공급망 방어: 공개된 지 7일이 안 된 버전은 설치하지 않는다(악성 버전은 보통 며칠 안에 신고돼 내려간다).
+minimumReleaseAge: 10080
+# git·tarball URL 같은 비정상 출처의 하위 의존성을 막는다.
+blockExoticSubdeps: true
+# 이전 버전보다 출처 증명(provenance·trusted publisher)이 약해진 버전을 막는다.
+trustPolicy: no-downgrade
+# 예외: 아래 패키지는 배포 방식이 바뀌어 증명이 빠졌을 뿐 탈취 정황이 없다(2026-11-27 확인).
+# 예외를 늘릴 때는 패키지 저장소의 릴리스 노트·배포 계정을 확인하고 날짜와 함께 적는다.
+trustPolicyExclude:
+  - lefthook
+  - undici-types
+
+ignoredBuiltDependencies:
+  - sharp
+  - unrs-resolver
+onlyBuiltDependencies:
+  - lefthook

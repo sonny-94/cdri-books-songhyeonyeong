@@ -1,27 +1,59 @@
 {
   "name": "cdri-books-songhyeonyeong",
+  "version": "0.1.0",
   "private": true,
-  "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
-    "lint": "oxlint",
-    "preview": "vite preview"
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "next typegen && tsc --noEmit",
+    "lint": "eslint . && node scripts/check-structure.mjs && node scripts/check-workarounds.mjs",
+    "test": "vitest run",
+    "knip": "knip",
+    "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm knip",
+    "e2e": "playwright test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "prepare": "[ ! -d .git ] || lefthook install"
   },
   "dependencies": {
-    "@tanstack/react-query": "^5.108.7",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "@tanstack/react-query": "^5.108.1",
+    "axios": "^1.21.1",
+    "next": "16.4.6",
+    "nuqs": "^2.10.3",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@tanstack/react-query-devtools": "^5.108.7",
-    "@types/node": "^26.6.6",
-    "@types/react": "^19.3.0",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.0",
-    "oxlint": "^1.94.0",
-    "typescript": "~7.0.2",
-    "vite": "^8.4.0"
+    "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
+    "@next/eslint-plugin-next": "16.4.6",
+    "@playwright/test": "^1.65.1",
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^22.20.5",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^10.15.0",
+    "eslint-plugin-check-file": "^3.3.2",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "eslint-plugin-simple-import-sort": "^14.0.0",
+    "knip": "^6.46.1",
+    "lefthook": "^2.2.2",
+    "prettier": "^3.10.1",
+    "prettier-plugin-tailwindcss": "^0.8.1",
+    "tailwindcss": "4.3.3",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.73.0",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1"
+  },
+  "packageManager": "pnpm@10.33.2",
+  "engines": {
+    "node": ">=22"
   }
 }

@@ -1,0 +1,21 @@
+# fe 프로젝트용 CI. scripts/new.sh fe 가 .github/workflows/ci.yml 로 복사한다.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm verify
+      # e2e 가 운영 빌드(next build && next start)로 돈다 — 빌드도 여기서 확인된다
+      - run: pnpm exec playwright install --with-deps chromium-headless-shell
+      - run: pnpm e2e

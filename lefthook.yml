@@ -1,0 +1,21 @@
+# git 훅. pnpm install 의 prepare 단계에서 설치된다(이 폴더가 git 저장소 루트일 때만).
+# 훅을 건너뛰는 --no-verify 는 쓰지 않는다. 막히면 원인을 고친다.
+pre-commit:
+  parallel: true
+  jobs:
+    - name: prettier
+      glob: '*.{ts,tsx,mjs,js,json,md,css,yml}'
+      run: pnpm exec prettier --write {staged_files}
+      stage_fixed: true
+    - name: eslint
+      glob: '*.{ts,tsx,mjs}'
+      run: pnpm exec eslint --fix {staged_files}
+      stage_fixed: true
+    - name: workarounds
+      glob: '*.{ts,tsx,mjs}'
+      run: node scripts/check-workarounds.mjs {staged_files}
+
+pre-push:
+  jobs:
+    - name: verify
+      run: pnpm verify
