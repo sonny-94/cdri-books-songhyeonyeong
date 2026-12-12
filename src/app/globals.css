@@ -1,24 +1,16 @@
+/* app/globals.css (엔트리) — 디자인 토큰은 루트의 design-tokens/ 에 나눠 둔다. */
+
+/* Tailwind core (preflight + 유틸리티) */
 @import 'tailwindcss';
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* 디자인 토큰 (색상, 타이포, spacing, radius, shadow) */
+@import '../../design-tokens/theme.css';
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-}
+/* 전역 기본 스타일 (body, 포커스) */
+@import '../../design-tokens/base.css';
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
+/* 재사용 컴포넌트 클래스 (typo-*) */
+@import '../../design-tokens/component.css';
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: system-ui, sans-serif;
-}
+/* 커스텀 유틸리티 */
+@import '../../design-tokens/utilities.css';

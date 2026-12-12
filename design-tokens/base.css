@@ -1,0 +1,20 @@
+@layer base {
+  html {
+    /* 스크롤바 유무로 가로 위치가 흔들리지 않게 */
+    scrollbar-gutter: stable;
+  }
+
+  body {
+    @apply text-fg-primary bg-white font-sans antialiased;
+  }
+
+  /* 기본 커서·포커스 링. 키보드로 이동할 때만 보인다. */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    @apply outline-primary outline-2 outline-offset-2;
+  }
+}

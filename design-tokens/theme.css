@@ -1,0 +1,44 @@
+/*
+  디자인 토큰 — 피그마 Style(Typography·Color) 값을 그대로 옮긴다.
+  Tailwind v4 @theme 변수라 bg-primary, text-fg-secondary, rounded-button 같은 유틸리티가 자동으로 생긴다.
+  컴포넌트는 hex 를 직접 쓰지 않고 여기 이름만 쓴다.
+*/
+@theme {
+  /* === Palette === */
+  --color-primary: #4880ee;
+  --color-red: #e84118;
+  --color-gray: #dadada;
+  --color-light-gray: #f2f4f6;
+  --color-white: #fff;
+  --color-black: #222;
+
+  /* === Text === */
+  --color-fg-primary: #353c49;
+  --color-fg-secondary: #6d7582;
+  --color-fg-subtitle: #8d94a0;
+
+  /* 목록 구분선·입력 밑줄 */
+  --color-divider: #d2d6da;
+
+  /* === Typography (피그마 Title1~Small) === */
+  --font-sans: var(--font-noto-sans-kr), system-ui, sans-serif;
+
+  --text-title1: 24px;
+  --text-title2: 22px;
+  --text-title3: 18px;
+  --text-body1: 20px;
+  --text-body2: 14px;
+  --text-caption: 16px;
+  --text-small: 10px;
+
+  /* === Layout === */
+  --spacing-content: 960px;
+  --spacing-header: 80px;
+
+  /* === Radius === */
+  --radius-button: 8px;
+  --radius-pill: 100px;
+
+  /* === Shadow === */
+  --shadow-popover: 0 4px 14px 6px rgb(151 151 151 / 0.15);
+}

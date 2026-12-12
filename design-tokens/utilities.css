@@ -1,0 +1,6 @@
+@layer utilities {
+  /* 본문 컨테이너(피그마 기준 960px, 가운데 정렬) */
+  .content-container {
+    @apply max-w-content mx-auto w-full;
+  }
+}

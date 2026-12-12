@@ -1,0 +1,37 @@
+/*
+  타이포그래피 컴포넌트 클래스. 피그마 텍스트 스타일 하나 = 클래스 하나.
+  typo-{style}: 크기·굵기·줄 높이를 한 번에 맞춘다(색은 쓰는 곳에서 text-fg-* 로).
+*/
+@layer components {
+  .typo-title1 {
+    @apply text-title1 leading-[24px] font-bold;
+  }
+
+  .typo-title2 {
+    @apply text-title2 leading-[24px] font-bold;
+  }
+
+  .typo-title3 {
+    @apply text-title3 leading-[18px] font-bold;
+  }
+
+  .typo-body1 {
+    @apply text-body1 leading-[20px] font-medium;
+  }
+
+  .typo-body2 {
+    @apply text-body2 leading-[14px] font-medium;
+  }
+
+  .typo-body2-bold {
+    @apply text-body2 leading-[14px] font-bold;
+  }
+
+  .typo-caption {
+    @apply text-caption leading-[16px] font-medium;
+  }
+
+  .typo-small {
+    @apply text-small leading-[10px] font-medium;
+  }
+}
