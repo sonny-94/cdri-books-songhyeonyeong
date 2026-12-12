@@ -20,7 +20,7 @@ type Case = { name: string; file: string; code: string; expected: string[] }
 
 const MUST_FAIL: Case[] = [
   {
-    name: '[리뷰 1] 서버가 요청 헤더로 자기 /api 주소를 만들어 호출',
+    name: '서버가 요청 헤더로 자기 /api 주소를 만들어 호출',
     file: 'src/views/search/Bad.tsx',
     code: `import { headers } from 'next/headers'
 export async function Bad() {
@@ -31,7 +31,7 @@ export async function Bad() {
     expected: ['no-restricted-syntax', 'no-restricted-globals'],
   },
   {
-    name: '[리뷰 2] hydration 불일치를 history 상태 조작으로 덮음',
+    name: 'hydration 불일치를 history 상태 조작으로 덮음',
     file: 'src/features/search-books/hooks/use-bad.ts',
     code: `export function useBad() {
   window.history.replaceState({ ...window.history.state, __NA: undefined }, '')
@@ -39,10 +39,10 @@ export async function Bad() {
     expected: ['no-restricted-syntax'],
   },
   {
-    name: '[리뷰 3] proxy 에 있는 redirect 를 page 에 중복',
+    name: 'page 에서 redirect import(redirect 는 src/proxy.ts 한 곳에서만)',
     file: 'src/app/search/page.tsx',
     code: `import { redirect } from 'next/navigation'
-export default function Page() { redirect('/login') }`,
+export default function Page() { redirect('/wishlist') }`,
     expected: ['no-restricted-imports'],
   },
   {
@@ -182,9 +182,9 @@ export default function Page() { redirect('/login') }`,
     expected: ['simple-import-sort/imports'],
   },
   {
-    name: '브라우저 전용 API 도메인을 서버 view 에서 import(서버 prefetch 시도)',
+    name: 'view 가 axios 인스턴스를 직접 import(인스턴스는 entities/*/api 에서만)',
     file: 'src/views/search/Bad.tsx',
-    code: `import { bookQueries } from '@/entities/book'\nexport function Bad() { void bookQueries; return null }`,
+    code: `import { kakaoAxios } from '@/shared/axios/kakao-axios'\nexport function Bad() { void kakaoAxios; return null }`,
     expected: ['no-restricted-imports'],
   },
   {
@@ -200,13 +200,7 @@ export default function Page() { redirect('/login') }`,
     expected: ['no-restricted-imports'],
   },
   {
-    name: '브라우저 전용 API 도메인을 app(page) 에서 import',
-    file: 'src/app/search/page.tsx',
-    code: `import { bookQueries } from '@/entities/book'\nexport default function Page() { void bookQueries; return null }`,
-    expected: ['no-restricted-imports'],
-  },
-  {
-    name: '브라우저 전용 API 도메인을 src/server 에서 import',
+    name: 'src/server 가 entity 를 import(server 는 shared 만)',
     file: 'src/server/bad.ts',
     code: `import 'server-only'\nimport { bookQueries } from '@/entities/book'\nexport const x = bookQueries`,
     expected: ['no-restricted-imports'],
@@ -268,7 +262,7 @@ export default function Page() { redirect('/login') }`,
   {
     name: "'use client' 파일이 서버 모듈 import",
     file: 'src/widgets/book-list/ui/BookList/Bad.tsx',
-    code: `'use client'\nimport { prefetch } from '@/server/query'\nexport const x = prefetch`,
+    code: `'use client'\nimport { getServerEnv } from '@/server/env'\nexport const x = getServerEnv`,
     // widgets → server 는 레이어 규칙에도 걸린다
     expected: ['local/no-server-import-in-client', 'no-restricted-imports'],
   },

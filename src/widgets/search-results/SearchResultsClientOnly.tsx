@@ -5,8 +5,8 @@ import dynamic from 'next/dynamic'
 import { Skeleton } from '@/shared/ui/Skeleton'
 
 /**
- * 카카오 API 는 브라우저에서만 부른다(REST API 키는 프록시만 다룬다). 그래서 이 영역은 서버 렌더를 건너뛰고 브라우저에서 처음 그린다.
- * Next 의 공개 API(next/dynamic, ssr: false)를 쓴다 — useIsClient 같은 렌더 게이트로 흉내 내지 않는다.
+ * 서버가 첫 페이지를 받지 못했을 때의 결과 영역. 서버 렌더를 건너뛰고 브라우저가 프록시로 처음 받는다
+ * — 서버 렌더 중에는 브라우저 인스턴스(kakaoAxios)를 쓸 수 없으므로 next/dynamic(ssr: false)로 나눈다.
  */
 export const SearchResultsClientOnly = dynamic(
   () => import('./SearchResults').then((m) => m.SearchResults),

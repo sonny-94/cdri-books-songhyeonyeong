@@ -6,7 +6,7 @@ import { PROXIED_UPSTREAM_NAMES, type ProxiedUpstreamName } from './upstreams'
 
 /**
  * 서버 전용 환경 변수. process.env 를 읽는 곳은 이 파일뿐이다(eslint).
- * 프록시로 부르는 인증 업스트림마다 <NAME>_API_BASE_URL(필수), <NAME>_API_TIMEOUT_MS(기본 5000)를 읽는다.
+ * 프록시로 부르는 업스트림마다 <NAME>_API_BASE_URL(필수), <NAME>_API_TIMEOUT_MS(기본 5000)를 읽는다.
  * 목록은 server/upstreams.ts — 추가하면 검증 대상도 자동으로 늘어난다.
  *
  * 값이 틀리면 첫 사용 시점에 어떤 키가 왜 틀렸는지 알려 주며 실패한다.
@@ -42,7 +42,7 @@ export function getServerEnv(): ServerEnv {
         ),
       )
   }
-  // 카카오 REST API 키(비밀). 프록시가 kakao 업스트림에 붙인다(server/auth.ts getKakaoHeaders).
+  // 카카오 REST API 키(비밀). 프록시와 서버 인스턴스가 붙인다(server/auth.ts getKakaoHeaders).
   const kakaoRestApiKey = z.string().min(1).safeParse(process.env.KAKAO_REST_API_KEY)
   if (!kakaoRestApiKey.success) errors.push('KAKAO_REST_API_KEY')
   if (errors.length || !kakaoRestApiKey.success)

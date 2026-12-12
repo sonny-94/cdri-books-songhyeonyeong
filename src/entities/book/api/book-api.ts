@@ -1,15 +1,19 @@
+import type { Api } from '@/shared/axios/create-axios'
 import { kakaoAxios } from '@/shared/axios/kakao-axios'
 
+type BookSearchRequest = {
+  query: string
+  sort?: 'accuracy' | 'latest'
+  page?: number
+  size?: number
+  target?: 'title' | 'isbn' | 'publisher' | 'person'
+}
+
 /**
- * 카카오 Open API(kakao) 도메인 — 브라우저 전용. 프록시(/api/proxy/kakao)가 서버 env 의 REST API 키를 붙인다.
- * 이 entity 를 서버 코드(app·views·src/server)에서 import 하면 lint 에러다(서버 prefetch 금지).
+ * 카카오 책 검색 엔드포인트. 부르는 인스턴스는 환경마다 다르다:
+ * 브라우저는 kakaoAxios(프록시 경유, 기본값), 서버 렌더는 src/server/kakao-api.ts 의 인스턴스를 넘긴다.
  */
 export const bookApi = {
-  search: (params: {
-    query: string
-    sort?: 'accuracy' | 'latest'
-    page?: number
-    size?: number
-    target?: 'title' | 'isbn' | 'publisher' | 'person'
-  }) => kakaoAxios.get('/v3/search/book', { params }),
+  search: (params: BookSearchRequest, http: Api = kakaoAxios) =>
+    http.get('/v3/search/book', { params }),
 }

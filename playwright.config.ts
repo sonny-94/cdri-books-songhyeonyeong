@@ -5,8 +5,8 @@ const APP_PORT = 3100
 /**
  * e2e 는 운영 빌드(next build && next start)로 돈다.
  * - hydrate 시점이 실제와 같다. dev 서버는 첫 컴파일이 느려 hydrate 전에 클릭이 들어가는 등 실제와 다른 경쟁이 생긴다.
- * - 카카오 API 는 부르지 않는다. 브라우저의 /api/proxy/kakao 요청을 테스트가 page.route 로 가로채 고정 응답을 준다.
- *   그래서 실제 REST API 키 없이 돈다(서버 env 검증을 통과할 더미 값만 준다).
+ * - 브라우저의 /api/proxy/kakao 요청은 테스트가 page.route 로 가로채 고정 응답을 준다. 실제 REST API 키 없이 돈다(더미 값).
+ * - ?q 로 바로 열면 서버 첫 페이지 호출이 더미 키로 실패하고, 결과 영역은 브라우저 폴백(page.route)으로 그려진다.
  */
 export default defineConfig({
   testDir: 'e2e',

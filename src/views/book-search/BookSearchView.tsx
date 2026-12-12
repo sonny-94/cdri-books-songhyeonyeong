@@ -1,27 +1,41 @@
-import { Suspense } from 'react'
+import { dehydrate, HydrationBoundary } from '@tanstack/react-query'
 
-import { SearchBooks } from '@/features/search-books'
+import { parseBookSearchParams, SearchBooks, toBookSearchFilter } from '@/features/search-books'
+import { getQueryClient } from '@/shared/query'
 import { SectionErrorBoundary } from '@/shared/ui/SectionErrorBoundary'
 import { AppHeader } from '@/widgets/app-header'
-import { SearchResultsClientOnly } from '@/widgets/search-results'
+import { SearchResults, SearchResultsClientOnly } from '@/widgets/search-results'
+
+import { prefetchFirstPage } from './prefetch-first-page'
+
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> }
 
 /**
- * 도서 검색 화면. 껍데기(헤더·제목·검색창)는 서버가 바로 그리고, 결과 영역은 브라우저가 카카오 API 로 받는다.
- * 검색 조건은 URL(?q, ?target)에 있어 새로고침·뒤로 가기에서도 같은 결과를 보인다.
+ * 도서 검색 화면. 검색 조건은 URL(?q, ?target)에 있다.
+ * 검색어가 있으면 첫 페이지(10건)를 서버가 카카오로 직접 받아 HTML 에 넣는다 — 새로고침·공유 링크에서 결과가 바로 보인다.
+ * 브라우저는 HydrationBoundary 로 그 데이터를 이어받고, 다음 페이지·새 검색은 프록시(/api/proxy/kakao)로 받는다.
+ * 서버가 받지 못하면 결과 영역만 브라우저에서 처음 그린다(SearchResultsClientOnly).
  */
-export function BookSearchView() {
+export async function BookSearchView({ searchParams }: Props) {
+  const filter = toBookSearchFilter(await parseBookSearchParams(searchParams))
+  const queryClient = getQueryClient()
+  const renderOnServer = filter ? await prefetchFirstPage(queryClient, filter) : true
+
   return (
     <>
       <AppHeader />
       <main className="content-container mt-20 flex flex-col pb-20">
         <h2 className="typo-title2 text-fg-primary mb-4">도서 검색</h2>
-        {/* 검색창은 URL(useSearchParams)을 읽는다 — 정적 렌더에서 그 부분만 클라이언트로 넘긴다 */}
-        <Suspense fallback={<div className="h-[50px]" />}>
-          <SearchBooks />
-        </Suspense>
+        <SearchBooks />
         <div className="mt-6">
           <SectionErrorBoundary title="검색 결과를 불러오지 못했습니다">
-            <SearchResultsClientOnly />
+            {renderOnServer ? (
+              <HydrationBoundary state={dehydrate(queryClient)}>
+                <SearchResults />
+              </HydrationBoundary>
+            ) : (
+              <SearchResultsClientOnly />
+            )}
           </SectionErrorBoundary>
         </div>
       </main>

@@ -59,32 +59,9 @@ const MSG = {
     'axios 는 shared/axios(인스턴스·인터셉터)와 shared/error(분류)에서만 import 한다. 호출은 entities/<domain>/api 가 도메인 인스턴스(shared/axios/<name>-axios)로 한다.',
   axiosInstance:
     'axios 인스턴스(shared/axios/<name>-axios)는 entities/<domain>/api 에서만 import 한다. 그 밖에서는 repository·queries 를 쓴다(api → repository → queries).',
-  authDomainOnServer:
-    '인증 API 도메인(브라우저 전용)은 서버 코드(app·views·src/server)에서 import 하지 않는다 — 서버 prefetch 금지. 그 화면은 클라이언트에서 처음 받는다(next/dynamic ssr:false, docs/data-flow.md §3).',
   redirect:
     'redirect 는 src/proxy.ts 한 곳에서만 한다. 같은 redirect 를 page 와 proxy 에 중복해 두면 한쪽은 죽은 코드가 된다.',
 }
-
-/**
- * 인증 API 도메인 entity: api/ 파일이 auth 인스턴스(shared/axios/auth-axios)를 쓰는 entity. 폴더를 읽어 자동으로 찾는다.
- * 인증 인스턴스를 더 만들면(예: billing-axios 가 인증 API) AUTH_AXIOS 에 추가한다.
- */
-const AUTH_AXIOS = ['kakao-axios']
-function authEntities() {
-  return slicesOf('entities').filter((slice) => {
-    const apiDir = path.join(SRC, 'entities', slice, 'api')
-    if (!fs.existsSync(apiDir)) return false
-    return fs
-      .readdirSync(apiDir)
-      .some((file) =>
-        AUTH_AXIOS.some((name) =>
-          fs.readFileSync(path.join(apiDir, file), 'utf8').includes(`@/shared/axios/${name}`),
-        ),
-      )
-  })
-}
-const AUTH_ENTITIES = authEntities()
-const SERVER_SIDE_LAYERS = ['app', 'views', 'server']
 
 /** 아직 폴더가 없는 슬라이스(새로 만드는 중인 파일)용 표식 — 같은 레이어의 어떤 슬라이스도 import 하지 않는다. */
 const ANY_SLICE = Symbol('any-slice')
@@ -98,12 +75,6 @@ function restrictedImports(
     (l) => l !== layer && !ALLOWED[layer].includes(l) && !extraAllowed.includes(l),
   )
   const patterns = []
-  if (SERVER_SIDE_LAYERS.includes(layer) && AUTH_ENTITIES.length) {
-    patterns.push({
-      regex: `^@/entities/(${AUTH_ENTITIES.join('|')})(/|$)`,
-      message: MSG.authDomainOnServer,
-    })
-  }
   if (!allowInstances) {
     patterns.push({
       regex: '^@/shared/axios/(?!create-axios$)[a-z0-9-]+-axios$',
@@ -180,13 +151,13 @@ const SYNTAX = {
     selector:
       'CallExpression[callee.name=/^use(IsClient|IsMounted|Mounted|HasMounted|IsHydrated|Hydrated|IsBrowser|CanRender[A-Za-z]*)$/]',
     message:
-      '클라이언트 전용 렌더 게이트(useIsClient·useCanRenderQuery 등)로 SSR 문제를 덮지 않는다. 데이터는 view 가 서버에서 prefetch 하고 클라이언트는 useSuspenseQuery 로 읽는다(docs/data-flow.md §5 새 화면).',
+      '클라이언트 전용 렌더 게이트(useIsClient·useCanRenderQuery 등)로 SSR 문제를 덮지 않는다. 브라우저에서만 그릴 영역은 next/dynamic ssr:false(*ClientOnly.tsx)로 나눈다.',
   },
   renderGateDeclare: {
     selector:
       ':matches(FunctionDeclaration, VariableDeclarator)[id.name=/^use(IsClient|IsMounted|Mounted|HasMounted|IsHydrated|Hydrated|IsBrowser|CanRender[A-Za-z]*)$/]',
     message:
-      '클라이언트 전용 렌더 게이트 hook 을 만들지 않는다. 서버 렌더와 클라이언트 렌더가 같은 데이터를 보도록 prefetch → HydrationBoundary 로 고친다.',
+      '클라이언트 전용 렌더 게이트 hook 을 만들지 않는다. 브라우저에서만 그릴 영역은 next/dynamic ssr:false(*ClientOnly.tsx)로 나눈다.',
   },
   // ── 땜질 신호 (docs/rules.md §2) ──
   historyPrototype: {
@@ -266,7 +237,7 @@ const SYNTAX = {
   axiosCreate: {
     selector: "CallExpression[callee.object.name='axios'][callee.property.name='create']",
     message:
-      'axios 인스턴스는 shared/axios/create-axios.ts 의 createAxios 로만 만든다. 봉투 처리·타임아웃이 한 곳에 있어야 한다.',
+      'axios 인스턴스는 shared/axios/create-axios.ts 의 createAxios 로만 만든다. 카카오 에러 변환·타임아웃이 한 곳에 있어야 한다.',
   },
   nextGlobals: {
     selector:
@@ -557,7 +528,7 @@ export default defineConfig([
   },
   {
     // 작고 읽기 전용인 화면은 page.tsx 에서 바로 그려도 된다 — entity(barrel)의 queries 를 import 할 수 있다.
-    // widgets·features 는 여전히 금지(상호작용이 생기면 views 로 분리). 인증 도메인 entity 금지도 그대로.
+    // widgets·features 는 여전히 금지(상호작용이 생기면 views 로 분리).
     name: 'exceptions/page-reads-entities',
     files: ['src/app/**/page.tsx'],
     rules: {

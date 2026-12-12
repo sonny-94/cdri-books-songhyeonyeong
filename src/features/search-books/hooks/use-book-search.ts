@@ -4,7 +4,11 @@ import { useQueryStates } from 'nuqs'
 
 import type { BookSearchFilter } from '@/entities/book'
 
-import { bookSearchParsers, type DetailSearchTarget } from '../model/search-params'
+import {
+  bookSearchParsers,
+  type DetailSearchTarget,
+  toBookSearchFilter,
+} from '../model/search-params'
 
 /**
  * URL 의 검색 조건을 읽고 바꾼다. 전체 검색과 상세 검색은 동시에 걸리지 않는다(피그마 상세 검색 결과):
@@ -15,7 +19,7 @@ import { bookSearchParsers, type DetailSearchTarget } from '../model/search-para
 export function useBookSearch() {
   const [{ q, target }, setParams] = useQueryStates(bookSearchParsers, { history: 'push' })
 
-  const filter: BookSearchFilter | null = q ? { query: q, target: target ?? undefined } : null
+  const filter: BookSearchFilter | null = toBookSearchFilter({ q, target })
 
   return {
     /** 전체 검색창에 보일 검색어(상세 검색 중이면 빈 문자열) */
