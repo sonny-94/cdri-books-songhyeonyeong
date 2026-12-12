@@ -3,40 +3,29 @@
  */
 import { z } from 'zod'
 
-import { AppError, type AppErrorKind, kindFromStatus } from '@/shared/error'
+import { AppError, kindFromStatus } from '@/shared/error'
 
 import type { Envelope } from './create-axios'
 
 /**
- * 백엔드 규약: { code: "0000" | 업무코드, message, data }
- * 업무 코드 → kind 는 be 의 ResultCode 와 같다. 표에 없는 코드는 HTTP 상태로 판단한다.
+ * 카카오 Open API(dapi.kakao.com) 규약: 봉투 없음.
+ * - 2xx: 바디 자체가 data({ meta, documents }) — 모양 검증은 repository 의 zod 가 한다.
+ * - 4xx/5xx: { errorType, message } — 업무 코드 대신 errorType 을 code 로 싣고 kind 는 상태 코드로 정한다.
+ *   (401 AccessDeniedError: 키 오류, 400 MissingParameter·InvalidArgument: 요청 오류)
  */
-const CODE_MESSAGE_DATA = z.object({
-  code: z.string(),
-  message: z.string().nullish(),
-  data: z.unknown(),
-})
+const KAKAO_ERROR = z.object({ errorType: z.string(), message: z.string().nullish() })
 
-const BE_KIND_BY_CODE: Partial<Record<string, AppErrorKind>> = {
-  '1000': 'validation',
-  '2000': 'not_found',
-  '4100': 'unauthorized',
-  '8000': 'server',
-  '8001': 'timeout', // be 가 부른 외부 연동의 시간 초과(HTTP 502)
-  '9999': 'server',
-}
-
-export const codeMessageDataEnvelope: Envelope = {
-  unwrap(body, status) {
-    const { code, data } = CODE_MESSAGE_DATA.parse(body) // 모양이 다르면 ZodError → contract
-    if (code !== '0000')
-      throw new AppError(`business code ${code}`, { kind: 'business', status, code })
-    return data
+export const kakaoEnvelope: Envelope = {
+  unwrap(body) {
+    return body
   },
   toError(status, body) {
-    const parsed = CODE_MESSAGE_DATA.safeParse(body)
-    const code = parsed.success ? parsed.data.code : undefined
-    const kind = (code === undefined ? undefined : BE_KIND_BY_CODE[code]) ?? kindFromStatus(status)
-    return new AppError(`HTTP ${status}${code ? ` code ${code}` : ''}`, { kind, status, code })
+    const parsed = KAKAO_ERROR.safeParse(body)
+    const code = parsed.success ? parsed.data.errorType : undefined
+    return new AppError(`HTTP ${status}${code ? ` ${code}` : ''}`, {
+      kind: kindFromStatus(status),
+      status,
+      code,
+    })
   },
 }
