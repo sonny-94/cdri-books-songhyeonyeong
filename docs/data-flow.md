@@ -239,6 +239,8 @@ const bookKeys = {
 - 잘못된 값은 parser 에서 정규화한다(공백뿐인 `?q` → `null`, `?target=abc` → `null` = 전체 검색). 화면 코드에서 방어하지 않는다.
 - 전체 검색(`target` 없음)과 상세 검색(`target` 있음)은 동시에 걸리지 않는다. 한쪽으로 검색하면 다른 쪽 조건을 지운다.
 - 검색은 `history: 'push'` — 뒤로 가기로 이전 검색 결과에 돌아간다. 새로고침·링크 공유에서도 같은 결과를 보인다.
+- `?page` 는 이어 받은 페이지 수다(`history: 'replace'`, 쿼리 키에는 들어가지 않는다). 서버는 `fetchInfiniteQuery({ ...bookQueries.search(filter, http), pages })` 로 그만큼 받는다. 새 검색은 `?page` 를 지운다.
+- 헤더의 "도서 검색" 메뉴는 마지막 검색 주소(`features/search-books/model/last-search.ts`, 탭 안 모듈 변수)로 간다. 찜 목록에 갔다 돌아와도 검색이 이어진다. 로고는 빈 검색(`/`)으로 간다.
 
 ## 9. 환경 변수
 

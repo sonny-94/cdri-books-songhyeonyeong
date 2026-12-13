@@ -16,6 +16,14 @@
 - 목록 끝 감지는 `shared/ui/InfiniteScrollTrigger` 의 `IntersectionObserver`(`rootMargin` 아래 200px) — 스크롤 이벤트마다 레이아웃을 계산하지 않고, 끝에 닿기 조금 전에 다음 페이지를 시작한다.
 - 다음 페이지가 없거나 불러오는 중이면(`!hasNextPage || isFetchingNextPage`) 관찰을 끊는다. 같은 페이지를 두 번 부르지 않는다.
 - 찜 목록도 같은 트리거로 10개씩 이어 그린다(데이터는 이미 localStorage 에 있고, 그리는 양만 나눈다).
+- 두 목록 모두 `shared/ui/VirtualList`(`@tanstack/react-virtual` 의 `useWindowVirtualizer`)로 그린다. 화면 근처 줄(+위아래 5줄)만 DOM 에 두고, 목록 높이는 전체만큼 잡는다. 줄 높이는 예상값(`BOOK_ROW_HEIGHT` 101px)으로 시작해 그린 뒤 재고(`measureElement`), 상세보기를 펼쳐 높이가 바뀌어도 따라간다. 수백 줄을 이어 받아도 DOM 크기가 일정하다.
+- 서버 렌더와 hydrate 첫 렌더가 같도록 스크롤 0·창 높이 1080 으로 시작한다(`initialOffset`·`initialRect`).
+
+## 2-1. 새로고침해도 보던 위치
+
+- 이어 받은 페이지 수를 URL `?page` 에 남긴다(`history: 'replace'`, 1 이면 지움). 새로고침하면 서버가 `fetchInfiniteQuery({ pages })` 로 그만큼 받아 그린다. 찜 목록도 그린 페이지 수를 `?page` 에 둔다.
+- 떠날 때(`pagehide`) 화면 맨 위 줄 번호를 주소별로 sessionStorage(`scroll:<주소>`)에 두고, 다시 그리면 `scrollToIndex` 로 그 줄로 간다.
+- 브라우저 기본 스크롤 복원은 쓰지 않는다. 가상 목록이 마운트하며 스크롤을 다시 잡아 기본 복원이 취소되고, 줄 높이가 예상값과 다르면(펼침·좁은 화면) 픽셀 위치로는 다른 줄에 닿기 때문이다.
 
 ## 3. 검색 조건이 바뀔 때
 

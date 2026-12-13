@@ -1,24 +1,29 @@
 'use client'
 
-import { useState } from 'react'
+import { parseAsInteger, useQueryState } from 'nuqs'
 
-import { BookRow, wishlistStore } from '@/entities/book'
+import { BOOK_ROW_HEIGHT, BookRow, wishlistStore } from '@/entities/book'
 import { WishlistToggle } from '@/features/toggle-wishlist'
 import { useStorageStore } from '@/shared/hooks/use-storage-store'
 import { EmptyState } from '@/shared/ui/EmptyState'
 import { InfiniteScrollTrigger } from '@/shared/ui/InfiniteScrollTrigger'
 import { ResultCount } from '@/shared/ui/ResultCount'
+import { VirtualList } from '@/shared/ui/VirtualList'
 
 /** 한 번에 그리는 개수(피그마: 페이지당 10개) */
 const PAGE_SIZE = 10
 
 /**
  * 찜한 책 목록 container. 찜한 시점의 데이터(localStorage)를 그대로 보여 주고, 10개씩 이어 그린다.
- * 하트를 다시 누르면 목록에서 빠진다.
+ * 하트를 다시 누르면 목록에서 빠진다. 그린 페이지 수는 URL(?page)에 남겨 새로고침해도 같은 만큼 그린다(스크롤 위치 복원).
  */
 export function WishlistBooks() {
   const wishlist = useStorageStore(wishlistStore)
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
+  const [page, setPage] = useQueryState(
+    'page',
+    parseAsInteger.withDefault(1).withOptions({ history: 'replace' }),
+  )
+  const visibleCount = page * PAGE_SIZE
   const visible = wishlist.slice(0, visibleCount)
 
   return (
@@ -28,15 +33,16 @@ export function WishlistBooks() {
         <EmptyState message="찜한 책이 없습니다." />
       ) : (
         <div>
-          <ul>
-            {visible.map((book) => (
-              <li key={book.id}>
-                <BookRow book={book} wishlistSlot={<WishlistToggle book={book} />} />
-              </li>
-            ))}
-          </ul>
+          <VirtualList
+            items={visible}
+            getKey={(book) => book.id}
+            estimateSize={BOOK_ROW_HEIGHT}
+            renderItem={(book) => (
+              <BookRow book={book} wishlistSlot={<WishlistToggle book={book} />} />
+            )}
+          />
           <InfiniteScrollTrigger
-            onReach={() => setVisibleCount((count) => count + PAGE_SIZE)}
+            onReach={() => void setPage((current) => current + 1)}
             disabled={visibleCount >= wishlist.length}
           />
         </div>

@@ -2,4 +2,5 @@
 export type { Book } from './model/book'
 export { isWishlisted, toggleWishlist, wishlistStore } from './model/wishlist'
 export { bookQueries, type BookSearchFilter } from './queries/book-queries'
+export { BOOK_ROW_HEIGHT } from './ui/BookRow/book-row-height'
 export { BookRow } from './ui/BookRow/BookRow'

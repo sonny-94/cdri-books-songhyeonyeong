@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
+import { getLastSearchHref } from '@/features/search-books'
 import { cn } from '@/shared/lib/cn'
 
 const NAV = [
@@ -10,23 +11,29 @@ const NAV = [
   { href: '/wishlist', label: '내가 찜한 책' },
 ] as const
 
-/** 상단 헤더. 현재 화면의 메뉴에 밑줄을 긋는다. */
+/**
+ * 상단 헤더. 현재 화면의 메뉴에 밑줄을 긋는다.
+ * "도서 검색" 메뉴는 마지막 검색 주소로 간다(탭을 옮겨도 검색 유지). 로고는 빈 검색 화면(`/`)으로 간다.
+ */
 export function AppHeader() {
   const pathname = usePathname()
 
   return (
-    <header className="h-header relative flex items-center px-40">
+    <header className="min-h-header relative flex flex-wrap items-center justify-between gap-x-10 gap-y-3 px-5 py-4 min-[1440px]:px-40 md:px-10">
       <Link href="/" className="typo-title1 text-black">
         CERTICOS BOOKS
       </Link>
-      <nav aria-label="주 메뉴" className="absolute left-1/2 -translate-x-1/2">
-        <ul className="flex gap-14">
+      <nav
+        aria-label="주 메뉴"
+        className="min-[1440px]:absolute min-[1440px]:left-1/2 min-[1440px]:-translate-x-1/2"
+      >
+        <ul className="flex gap-8 md:gap-14">
           {NAV.map(({ href, label }) => {
             const current = pathname === href
             return (
               <li key={href}>
                 <Link
-                  href={href}
+                  href={href === '/' ? getLastSearchHref() : href}
                   aria-current={current ? 'page' : undefined}
                   className={cn(
                     'typo-body1 text-fg-primary border-b pb-1',

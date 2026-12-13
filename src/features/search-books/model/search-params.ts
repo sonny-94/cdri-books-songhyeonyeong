@@ -1,4 +1,10 @@
-import { createLoader, createParser, parseAsStringLiteral } from 'nuqs/server'
+import {
+  createLoader,
+  createParser,
+  createSerializer,
+  parseAsInteger,
+  parseAsStringLiteral,
+} from 'nuqs/server'
 
 import type { BookSearchFilter } from '@/entities/book'
 
@@ -23,11 +29,17 @@ const parseAsKeyword = createParser({
  * 클라이언트(useBookSearch)가 같은 parser 를 쓴다 — 어긋나면 서버가 받은 쿼리 키를 브라우저가 못 찾아 다시 요청한다.
  * - target 이 없으면 전체 검색, 있으면 상세 검색이다. 둘은 동시에 걸리지 않는다(피그마 상세 검색 결과).
  * - 잘못된 target(?target=abc)은 null(전체 검색)로 읽는다.
+ * - page 는 지금까지 이어 받은 페이지 수(2 이상일 때만 URL 에 남는다). 새로고침하면 서버가 그만큼 받아 그려서
+ *   목록 높이가 그대로이고, 브라우저가 스크롤 위치를 되살린다. 쿼리 키에는 들어가지 않는다.
  */
 export const bookSearchParsers = {
   q: parseAsKeyword,
   target: parseAsStringLiteral(DETAIL_SEARCH_TARGETS),
+  page: parseAsInteger,
 }
+
+/** 검색 조건 → 검색 화면 주소(`/?q=…`). 검색 전이면 `/` */
+export const serializeBookSearch = createSerializer(bookSearchParsers)
 
 /** 서버 컴포넌트에서 searchParams 를 읽는다. */
 export const parseBookSearchParams = createLoader(bookSearchParsers)
