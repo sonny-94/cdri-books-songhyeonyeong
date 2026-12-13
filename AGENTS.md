@@ -15,7 +15,7 @@ CERTICOS BOOKS 는 카카오 다음 책 검색 API 로 책을 검색하고 찜�
 | `docs/rules.md`              | "정석대로" 규칙, 금지 패턴과 이유, 우회 절차                                   |
 | `docs/performance.md`        | 성능 관련 측정·결정                                                            |
 | `docs/testing.md`            | 검증 명령, 단위·규칙·e2e 테스트 작성법                                         |
-| `docs/tooling.md`            | 런타임, 의존성 설치 정책, Claude Code 설정, git 훅, CI                         |
+| `docs/tooling.md`            | 런타임, 의존성 설치 정책, Claude Code 설정, git 훅                             |
 | `context/`                   | 제품 설명·결정 기록·기능 문서                                                  |
 
 ## 명령

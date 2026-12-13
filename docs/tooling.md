@@ -1,4 +1,4 @@
-# 도구 — 의존성, 훅, CI
+# 도구 — 의존성, 훅
 
 ## 1. 런타임
 
@@ -7,13 +7,13 @@
 
 ## 2. 의존성 설치 정책 (`pnpm-workspace.yaml`)
 
-| 설정                        | 의미                                        | 이유                                                                          |
-| --------------------------- | ------------------------------------------- | ----------------------------------------------------------------------------- |
-| `autoInstallPeers: false`   | peer 의존성을 자동 설치하지 않음(직접 명시) | lockfile 에 기록되는 값이라 PC 전역 설정에 맡기면 CI frozen install 이 깨진다 |
-| `minimumReleaseAge: 10080`  | 공개 7일이 안 된 버전은 설치하지 않음       | 탈취된 계정으로 올린 악성 버전은 보통 며칠 안에 신고돼 내려간다               |
-| `blockExoticSubdeps: true`  | git·tarball URL 하위 의존성 차단            | 레지스트리 밖 코드가 몰래 들어오는 길                                         |
-| `trustPolicy: no-downgrade` | 이전 버전보다 출처 증명이 약해진 버전 차단  | 계정 탈취 정황                                                                |
-| `trustPolicyExclude`        | 위 정책 예외                                | 배포 방식만 바뀐 것을 확인한 패키지. **날짜와 확인 근거를 주석으로**          |
+| 설정                        | 의미                                        | 이유                                                                                  |
+| --------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `autoInstallPeers: false`   | peer 의존성을 자동 설치하지 않음(직접 명시) | lockfile 에 기록되는 값이라 PC 전역 설정에 맡기면 다른 PC 의 frozen install 이 깨진다 |
+| `minimumReleaseAge: 10080`  | 공개 7일이 안 된 버전은 설치하지 않음       | 탈취된 계정으로 올린 악성 버전은 보통 며칠 안에 신고돼 내려간다                       |
+| `blockExoticSubdeps: true`  | git·tarball URL 하위 의존성 차단            | 레지스트리 밖 코드가 몰래 들어오는 길                                                 |
+| `trustPolicy: no-downgrade` | 이전 버전보다 출처 증명이 약해진 버전 차단  | 계정 탈취 정황                                                                        |
+| `trustPolicyExclude`        | 위 정책 예외                                | 배포 방식만 바뀐 것을 확인한 패키지. **날짜와 확인 근거를 주석으로**                  |
 
 - `eslint-config-next` 는 쓰지 않는다. 하위 의존성 하나가 `no-downgrade` 에 걸려서, 같은 내용을 플러그인(`@next/eslint-plugin-next`, `typescript-eslint`, `eslint-plugin-react-hooks`)으로 직접 구성했다.
 - 새 의존성을 넣기 전에: 표준 API·이미 있는 의존성으로 안 되는지 먼저 본다. 넣으면 `context/decisions.md` 에 이유를 남긴다.
@@ -39,7 +39,7 @@
 - pre-commit: 스테이징된 파일에 prettier + eslint(고칠 수 있는 것은 고쳐서 다시 스테이징), 우회 표식 검사
 - pre-push: `pnpm verify`
 
-## 5. CI
+## 5. CI 는 없다
 
-`.github/workflows/ci.yml` 이 main push·PR 마다 `pnpm install --frozen-lockfile` → `pnpm verify` 를 돈다.
-e2e(`pnpm e2e`)는 CI 에 없다. UI 를 바꿨으면 로컬에서 돌린다 — 카카오 요청은 테스트가 `page.route` 로 가로채 고정 응답을 주므로 실제 키가 필요 없다(`playwright.config.ts`).
+검사는 로컬 git 훅이 맡는다(pre-push 의 `pnpm verify`). 과제 저장소라 같은 검사를 GitHub Actions 에서 한 번 더 돌리지 않는다.
+e2e(`pnpm e2e`)는 UI 를 바꿨으면 로컬에서 돌린다 — 카카오 요청은 테스트가 `page.route` 로 가로채 고정 응답을 주므로 실제 키가 필요 없다(`playwright.config.ts`).

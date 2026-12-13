@@ -137,7 +137,7 @@ export const useBookSearchResult = (filter: BookSearchFilter) =>
 const { data } = useSuspenseInfiniteQuery(bookQueries.search(filter))
 ```
 
-나중에 흐름 로직이 생기면 그때 훅으로 꺼낸다. 안 쓰는 export·파일은 knip 이 CI(`pnpm verify`)에서 실패시키고, 전달만 하는 층은 리뷰어 에이전트 체크리스트가 본다(lint 로는 판별하기 어렵다).
+나중에 흐름 로직이 생기면 그때 훅으로 꺼낸다. 안 쓰는 export·파일은 knip 이 `pnpm verify`(pre-push)에서 실패시키고, 전달만 하는 층은 리뷰어 에이전트 체크리스트가 본다(lint 로는 판별하기 어렵다).
 
 ## 7. Pure UI — 앱 상태는 container 에서, `ui/` 는 props 만
 

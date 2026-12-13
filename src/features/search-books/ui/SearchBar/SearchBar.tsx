@@ -80,7 +80,7 @@ export function SearchBar({ defaultValue, history, onSearch, onRemoveHistory }: 
                 setActiveIndex((index) => (index <= 0 ? history.length - 1 : index - 1))
               }
             }}
-            placeholder="검색어를 입력하세요"
+            placeholder="검색어 입력"
             aria-label="검색어"
             aria-expanded={open}
             aria-controls={listId}
