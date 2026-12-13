@@ -9,6 +9,7 @@ import {
   bookQueries,
   BookRow,
   type BookSearchFilter,
+  mergeBookPages,
 } from '@/entities/book'
 import { Button } from '@/shared/ui/Button'
 import { EmptyState } from '@/shared/ui/EmptyState'
@@ -32,7 +33,7 @@ export function SearchResultList({
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError } =
     useSuspenseInfiniteQuery(bookQueries.search(filter))
   const pageCount = data.pages.length
-  const books = data.pages.flatMap((page) => page.books)
+  const books = mergeBookPages(data.pages)
 
   useEffect(() => {
     onLoadedPagesChange(pageCount)
