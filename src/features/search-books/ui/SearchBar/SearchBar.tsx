@@ -42,7 +42,7 @@ export function SearchBar({ defaultValue, history, onSearch, onRemoveHistory }: 
   }
 
   return (
-    <div className="relative h-[50px] w-[480px]">
+    <div className="relative h-[50px] max-w-[480px] min-w-0 flex-1">
       <div
         className={cn(
           'bg-light-gray absolute inset-x-0 top-0 z-20',

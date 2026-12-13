@@ -55,14 +55,14 @@ export function BookRow({ book, wishlistSlot }: Props) {
     <Collapsible.Root open={expanded} onOpenChange={setExpanded} asChild>
       <article className="border-divider border-b">
         {expanded ? null : (
-          <div className="flex h-25 items-center pr-4 pl-12">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4 md:h-25 md:flex-nowrap md:gap-0 md:py-0 md:pl-12">
             <BookThumbnail book={book} width={48} height={68} />
-            <h3 className="ml-12 flex min-w-0 flex-1 items-center gap-4">
+            <h3 className="flex min-w-0 flex-1 flex-col gap-1 md:ml-8 md:flex-row md:items-center md:gap-4 lg:ml-12">
               <span className="typo-title3 text-fg-primary truncate">{book.title}</span>
-              <span className="typo-body2 text-fg-secondary shrink-0 truncate">{authors}</span>
+              <span className="typo-body2 text-fg-secondary truncate">{authors}</span>
             </h3>
-            <p className="typo-title3 text-fg-primary mx-14 shrink-0">{won(price)}</p>
-            <div className="flex shrink-0 gap-2">
+            <p className="typo-title3 text-fg-primary shrink-0 md:mx-6 lg:mx-14">{won(price)}</p>
+            <div className="flex w-full shrink-0 justify-end gap-2 md:w-auto">
               {purchaseLink()}
               {toggle}
             </div>
@@ -70,9 +70,9 @@ export function BookRow({ book, wishlistSlot }: Props) {
         )}
         {/* 접힌 줄(h-25)에서 펼쳐지고, 닫힐 때는 접힌 줄이 먼저 돌아와 남은 높이만 줄어든다 — 전체 높이가 끊기지 않는다 */}
         <Collapsible.Content className="motion-safe:data-[state=closed]:animate-expand-close motion-safe:data-[state=open]:animate-expand-open overflow-hidden [--collapsed-height:--spacing(25)]">
-          <div className="flex pt-6 pr-4 pb-10 pl-13.5">
+          <div className="flex flex-col gap-6 px-4 pt-6 pb-10 lg:flex-row lg:gap-0 lg:pl-13.5">
             <BookThumbnail book={book} width={210} height={280} overlay={wishlistSlot} />
-            <div className="mt-5 ml-8 flex min-w-0 flex-1 flex-col gap-4">
+            <div className="flex min-w-0 flex-1 flex-col gap-4 lg:mt-5 lg:ml-8">
               <h3 className="flex items-center gap-4">
                 <span className="typo-title3 text-fg-primary">{book.title}</span>
                 <span className="typo-body2 text-fg-subtitle">{authors}</span>
@@ -84,9 +84,9 @@ export function BookRow({ book, wishlistSlot }: Props) {
                 </p>
               </section>
             </div>
-            <div className="ml-12 flex shrink-0 flex-col items-end justify-between">
+            <div className="flex shrink-0 flex-col items-end justify-between gap-6 lg:ml-12">
               {toggle}
-              <div className="flex flex-col items-end gap-7">
+              <div className="flex w-full flex-col items-end gap-7 lg:w-auto">
                 <dl className="grid grid-cols-[auto_auto] items-center justify-end gap-x-2 gap-y-2">
                   <dt className="typo-small text-fg-subtitle">원가</dt>
                   <dd
@@ -104,7 +104,7 @@ export function BookRow({ book, wishlistSlot }: Props) {
                     </>
                   )}
                 </dl>
-                {purchaseLink('w-[240px]')}
+                {purchaseLink('w-full lg:w-[240px]')}
               </div>
             </div>
           </div>
