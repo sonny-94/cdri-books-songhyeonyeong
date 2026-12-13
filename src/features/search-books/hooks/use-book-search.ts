@@ -5,7 +5,7 @@ import { useCallback, useEffect } from 'react'
 
 import type { BookSearchFilter } from '@/entities/book'
 
-import { setLastSearchHref } from '../model/last-search'
+import { lastSearchStore } from '../model/last-search'
 import {
   bookSearchParsers,
   type DetailSearchTarget,
@@ -26,7 +26,7 @@ export function useBookSearch() {
   const filter: BookSearchFilter | null = toBookSearchFilter({ q, target })
 
   useEffect(() => {
-    setLastSearchHref(serializeBookSearch('/', { q, target, page }))
+    lastSearchStore.set(serializeBookSearch('/', { q, target, page }))
   }, [q, target, page])
 
   /** 이어 받은 페이지 수를 URL 에 남긴다(기록은 바꾸지 않고 replace). 1 이면 지운다 */

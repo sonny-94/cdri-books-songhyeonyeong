@@ -18,7 +18,7 @@
 
 - container `SearchBooks.tsx` → ui `SearchBar`(최근 검색어 combobox), `DetailSearchPopover`(shared `Popover`·`Select`).
 - 정책 훅: `hooks/use-book-search.ts`(상호 배타, `push`, `setLoadedPages` 는 `?page` 를 `replace`), `hooks/use-search-history.ts`.
-- model: `search-params.ts`(`bookSearchParsers`, 서버 loader `parseBookSearchParams`, `toBookSearchFilter`), `search-history.ts`(`SEARCH_HISTORY_LIMIT = 8`, `addSearchHistory`, `removeSearchHistory`), `last-search.ts`(`getLastSearchHref` — `AppHeader` 가 쓴다, 모듈 변수라 새 탭이면 `/`).
+- model: `search-params.ts`(`bookSearchParsers`, 서버 loader `parseBookSearchParams`, `toBookSearchFilter`), `search-history.ts`(`SEARCH_HISTORY_LIMIT = 8`, `addSearchHistory`, `removeSearchHistory`), `last-search.ts`(`lastSearchStore` — sessionStorage. `AppHeader` 가 `useStorageStore` 로 읽는다. 새로고침해도 남고 새 탭이면 `/`).
 - 쓰는 곳: `BookSearchView`(`useBookSearch` 의 `filter` 를 결과 영역에 넘김), `app/page.tsx`(서버 prefetch).
 
 ## 검증

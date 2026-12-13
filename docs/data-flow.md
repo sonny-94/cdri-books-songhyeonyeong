@@ -217,14 +217,15 @@ const bookKeys = {
 - 키에는 페이지를 넣지 않는다(`BookSearchFilter` = `query`·`target`). 페이지는 무한 쿼리가 `pages` 로 이어 붙인다.
 - 기본값(`shared/query/query-client.ts`): `staleTime` 60초, 창 포커스 때 다시 받지 않음, `retryable` 실패만 1회 재시도. 같은 검색으로 돌아오면(뒤로 가기) 60초 안에는 다시 받지 않는다.
 
-## 7. 브라우저 저장소 (찜 목록·검색 기록)
+## 7. 브라우저 저장소 (찜 목록·검색 기록·마지막 검색)
 
-| 상태      | 파일                                            | 키                          | 규칙                                            |
-| --------- | ----------------------------------------------- | --------------------------- | ----------------------------------------------- |
-| 찜 목록   | `entities/book/model/wishlist.ts`               | `cdri-books:wishlist`       | 찜한 시점의 `Book` 을 그대로 저장, 최근 것이 앞 |
-| 검색 기록 | `features/search-books/model/search-history.ts` | `cdri-books:search-history` | 최대 8개, 중복 없이 최근 것이 앞                |
+| 상태             | 파일                                            | 키                                       | 규칙                                                     |
+| ---------------- | ----------------------------------------------- | ---------------------------------------- | -------------------------------------------------------- |
+| 찜 목록          | `entities/book/model/wishlist.ts`               | `cdri-books:wishlist`                    | 찜한 시점의 `Book` 을 그대로 저장, 최근 것이 앞          |
+| 검색 기록        | `features/search-books/model/search-history.ts` | `cdri-books:search-history`              | 최대 8개, 중복 없이 최근 것이 앞                         |
+| 마지막 검색 주소 | `features/search-books/model/last-search.ts`    | `cdri-books:last-search`(sessionStorage) | 헤더 "도서 검색" 링크. 같은 탭에서는 새로고침해도 남는다 |
 
-- 저장소는 `shared/lib/storage-store.ts` 의 `createStorageStore({ key, schema, fallback })` 하나로 만든다. 읽을 때 zod 로 검증하고, 스키마와 다르면(이전 버전·손상) 버리고 `fallback` 으로 시작한다(키만 warn 로그).
+- 저장소는 `shared/lib/storage-store.ts` 의 `createStorageStore({ key, schema, fallback, area })` 하나로 만든다(`area`: 기본 `'local'`, 탭 안에서만 쓸 값은 `'session'`). 읽을 때 zod 로 검증하고, 스키마와 다르면(이전 버전·손상) 버리고 `fallback` 으로 시작한다(키만 warn 로그).
 - 컴포넌트는 `shared/hooks/use-storage-store.ts` 의 `useStorageStore(store)`(`useSyncExternalStore`)로 구독한다. 다른 탭에서 바꾼 값도 `storage` 이벤트로 따라간다.
 - 서버 렌더와 hydrate 첫 렌더는 `fallback` 으로 그린다. 저장값에 따라 크게 바뀌는 영역(찜 목록)은 `ssr: false` 로 브라우저에서 처음 그린다(§5).
 - 바꾸는 규칙(추가·삭제·토글)은 model 의 순수 함수(`toggleWishlist`, `addSearchHistory`, `removeSearchHistory`)로 두고 단위 테스트한다. container·hook(`WishlistToggle`, `useSearchHistory`)은 `store.set(prev => fn(prev, ...))` 로 부르기만.

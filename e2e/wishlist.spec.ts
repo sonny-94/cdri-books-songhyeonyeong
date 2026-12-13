@@ -32,7 +32,9 @@ test('찜한 책은 내가 찜한 책 화면에 보이고 새로고침해도 남
   expect(kakaoRequests).toHaveLength(1)
 })
 
-test('탭을 옮겼다 돌아오면 마지막 검색이 그대로 있다', async ({ page }) => {
+test('탭을 옮겼다 돌아오면 마지막 검색이 그대로 있다(찜 목록에서 새로고침해도)', async ({
+  page,
+}) => {
   await page.goto('/')
   await searchBooks(page, '하루키')
   await expect(page.getByText('총 25건')).toBeVisible()
@@ -40,6 +42,7 @@ test('탭을 옮겼다 돌아오면 마지막 검색이 그대로 있다', async
   const nav = page.getByRole('navigation', { name: '주 메뉴' })
   await nav.getByRole('link', { name: '내가 찜한 책' }).click()
   await expect(page).toHaveURL('/wishlist')
+  await page.reload()
   await nav.getByRole('link', { name: '도서 검색' }).click()
 
   await expect(page).toHaveURL(/\?q=%ED%95%98%EB%A3%A8%ED%82%A4$/)
