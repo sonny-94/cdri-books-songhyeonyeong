@@ -21,4 +21,4 @@ description: 사용자 행동 하나(검색, 토글, 필터, 저장)를 features
 6. `index.ts` 로 공개. feature 를 import 하는 곳은 app·views·widgets 뿐이다(`eslint.config.mjs` 의 `ALLOWED`, 예: `AppHeader` → `getLastSearchHref`). 다른 feature 는 import 하지 않는다 — 필요하면 slot·콜백 props(`renderAction`, `onLoadedPagesChange`)로 받고 view 가 끼운다(`BookSearchView` 가 `renderAction={(book) => <WishlistToggle book={book} />}`).
 7. 순수 로직은 `model/*.test.ts`, 흐름은 `e2e/` 에 시나리오(새로고침·뒤로 가기 후 상태 유지 포함). e2e 는 `./fixtures` 의 `test`(콘솔 에러 검사, `kakaoRequests`)와 `searchBooks` 를 쓰고, 카카오 응답은 가짜 카카오 서버(`e2e/fake-kakao.mjs`)가 준다.
 8. `context/features/<slug>.md` 를 `_TEMPLATE.md` 로 만든다.
-9. `pnpm verify && pnpm e2e`.
+9. `npm run verify && npm run e2e`.

@@ -21,18 +21,18 @@ CERTICOS BOOKS 는 카카오 다음 책 검색 API 로 책을 검색하고 찜�
 ## 명령
 
 ```bash
-cp .env.example .env  # KAKAO_REST_API_KEY 에 카카오 REST API 키를 넣는다(서버 전용, 없으면 검색 요청이 실패한다)
-pnpm dev              # http://localhost:3000
-pnpm verify           # typecheck → lint(eslint + 구조 검사 + 우회 표식) → vitest → knip. 완료 기준
-pnpm test             # vitest 만
-pnpm e2e              # Playwright(가짜 카카오 서버 e2e/fake-kakao.mjs + build + start, 실제 키 불필요). 처음 한 번: pnpm exec playwright install chromium-headless-shell
-pnpm build
-pnpm format           # prettier --write .
+cp .env.example .env   # KAKAO_REST_API_KEY 에 카카오 REST API 키를 넣는다(서버 전용, 없으면 검색 요청이 실패한다)
+npm run dev            # http://localhost:3000
+npm run verify         # typecheck → lint(eslint + 구조 검사 + 우회 표식) → vitest → knip. 완료 기준
+npm test               # vitest 만
+npm run e2e            # Playwright(가짜 카카오 서버 e2e/fake-kakao.mjs + build + start, 실제 키 불필요). 처음 한 번: npx playwright install chromium-headless-shell
+npm run build
+npm run format         # prettier --write .
 ```
 
-Node ≥ 22(`.nvmrc`), pnpm 10.
+Node ≥ 22(`.nvmrc`), npm(Node 에 포함). 의존성 버전은 `package-lock.json` 에 고정한다.
 
-**작업 완료 = `pnpm verify` 가 exit 0.** UI 를 바꿨으면 `pnpm e2e` 도. 출력의 마지막 줄이 아니라 exit code 로 판단한다.
+**작업 완료 = `npm run verify` 가 exit 0.** UI 를 바꿨으면 `npm run e2e` 도. 출력의 마지막 줄이 아니라 exit code 로 판단한다.
 
 ## 레이어 (위 → 아래로만 import)
 
@@ -113,7 +113,7 @@ features/browse-search-results               useSuspenseInfiniteQuery(bookQuerie
    ```ts
    // WORKAROUND(https://github.com/org/repo/issues/123): 라이브러리 X 의 타입 정의 오류. 1.2 릴리스 후 제거
    ```
-   `eslint-disable`, `@ts-expect-error`, `as unknown as`, `suppressHydrationWarning` 은 이 표식이 없으면 `pnpm lint` 가 실패한다. `@ts-ignore`, `any` 는 금지.
+   `eslint-disable`, `@ts-expect-error`, `as unknown as`, `suppressHydrationWarning` 은 이 표식이 없으면 `npm run lint` 가 실패한다. `@ts-ignore`, `any` 는 금지.
 5. **땜질 신호는 lint 가 막는다**: `window.history`·`History.prototype`, Next 내부 식별자(`__NEXT*`, `__PRIVATE_NEXTJS*`), 공용 코드의 `typeof window`/`isServer`, `setTimeout(fn, 0)`·임의 지연·`queueMicrotask`, 빈 catch·`.catch(() => {})`, non-null `!`, `@ts-ignore`, 렌더 게이트 훅. lint 가 못 보는 것(증상 위치 수정, 판단 중복, 테스트를 현재 동작에 맞춤)은 Stop 훅의 리뷰 게이트가 막는다(docs/rules.md).
 6. **lint·테스트를 통과시키려고 규칙을 끄거나 테스트를 약하게 만들지 않는다.** 규칙이 틀렸다고 생각하면 이유를 적어 사람에게 제안한다.
 

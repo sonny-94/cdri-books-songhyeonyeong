@@ -20,7 +20,7 @@
 
 ### R3. 죽은 코드·중복을 남기지 않는다
 
-- 안 쓰는 파일·export·의존성은 `pnpm knip` 이 실패시킨다. "나중에 쓸지도"는 지운다. 필요해지면 그때 만든다.
+- 안 쓰는 파일·export·의존성은 `npm run knip` 이 실패시킨다. "나중에 쓸지도"는 지운다. 필요해지면 그때 만든다.
 - 같은 판단은 한 곳에서만 한다:
   - 환경 변수 읽기는 `shared/axios/kakao-server-axios.ts` 한 곳. 카카오 인증 헤더는 `shared/axios/kakao-server-axios.ts` 의 `getKakaoServerConfig().headers` 한 곳.
   - 프록시가 열어 주는 경로는 `app/api/kakao/[...path]/route.ts` 의 `ALLOWED_PATHS` 한 곳.
@@ -74,9 +74,9 @@ Claude Code 가 턴을 끝낼 때 Stop 훅 `.claude/hooks/review-gate.mjs` 가 �
 
 - 같은 diff 는 다시 검토하지 않는다. FAIL 뒤 아무것도 고치지 않고 다시 끝내려 하면 막지 않는다 — 리뷰어와 의견이 다르면 고치지 말고 이유를 사용자에게 보고한다.
 - `claude` CLI 로 리뷰한다(로그인 필요: `claude auth login`). CLI 가 없거나 실패하면 막지 않고 경고를 남긴다. `REVIEW_GATE=off` 로 끄고, `REVIEW_GATE_MODEL` 로 모델을 바꾼다.
-- 사람이 커밋할 때는 같은 체크리스트(§3)로 직접 본다. CI 는 없고, 기계 검사는 lefthook(pre-commit, pre-push 의 `pnpm verify`)이 맡는다.
+- 사람이 커밋할 때는 같은 체크리스트(§3)로 직접 본다. CI 는 없고, 기계 검사는 lefthook(pre-commit, pre-push 의 `npm run verify`)이 맡는다.
 
-표식 검사는 `scripts/check-workarounds.mjs`(`pnpm lint` 에 포함). 표식이 있으면 `grep -rn "WORKAROUND(" src` 로 모두 찾아 이슈가 닫혔는지 주기적으로 확인하고 걷어낸다.
+표식 검사는 `scripts/check-workarounds.mjs`(`npm run lint` 에 포함). 표식이 있으면 `grep -rn "WORKAROUND(" src` 로 모두 찾아 이슈가 닫혔는지 주기적으로 확인하고 걷어낸다.
 
 ### R5. 검사를 통과시키려고 검사를 약하게 만들지 않는다
 

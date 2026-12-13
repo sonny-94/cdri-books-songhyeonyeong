@@ -27,4 +27,4 @@ description: 새 화면(라우트)을 추가한다. "X 페이지 만들어줘", 
    - 헤더 내비게이션이 필요하면 `widgets/app-header/AppHeader.tsx` 의 `NAV` 에 링크 추가.
 5. **e2e** `e2e/<screen>.spec.ts` 에 `./fixtures` 의 `test`(콘솔 에러가 나면 실패)로 화면 진입 + 콘솔 에러 없음 + 빈 상태 + (URL 상태가 있으면) 새로고침·뒤로 가기 시나리오. 카카오 응답은 가짜 카카오 서버(`e2e/fake-kakao.mjs`)가 준다 — 서버 렌더와 프록시가 둘 다 부르므로 `?q` 로 바로 열어도 된다(docs/testing.md §3).
 6. `context/features/` 에 기능 문서, 라우트가 늘면 `context/product.md` 의 화면 표도 고친다.
-7. `pnpm verify && pnpm e2e`.
+7. `npm run verify && npm run e2e`.

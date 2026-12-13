@@ -20,4 +20,4 @@ description: 새 도메인 데이터(카카오 엔드포인트)를 entities 슬�
 9. `src/app/api/kakao/[...path]/route.ts` 의 `ALLOWED_PATHS` 에 경로 추가(목록 밖은 404, GET 만). `tests/kakao-proxy.test.ts` 는 허용 목록 밖 404 를 본다 — 새 경로가 통과하는지 필요하면 케이스를 더한다.
 10. 테스트: `model/*.test.ts` — 스키마 변환(실제 응답 모양 픽스처), 저장 정책 순수 함수(`book.test.ts`, `wishlist.test.ts`).
 11. e2e 에서 쓰는 경로라면 가짜 카카오 서버 `e2e/fake-kakao.mjs` 에 그 경로의 응답을 더한다(지금은 `/v3/search/book` 만, 나머지는 404).
-12. 의존성·구조를 바꿨으면 `context/decisions.md` 에 기록. `pnpm verify` 통과 확인.
+12. 의존성·구조를 바꿨으면 `context/decisions.md` 에 기록. `npm run verify` 통과 확인.

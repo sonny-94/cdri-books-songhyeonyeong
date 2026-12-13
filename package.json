@@ -11,7 +11,7 @@
     "lint": "eslint . && node scripts/check-structure.mjs && node scripts/check-workarounds.mjs",
     "test": "vitest run",
     "knip": "knip",
-    "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm knip",
+    "verify": "npm run typecheck && npm run lint && npm test && npm run knip",
     "e2e": "playwright test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -60,8 +60,15 @@
     "vite": "^8.3.8",
     "vitest": "^5.1.1"
   },
-  "packageManager": "pnpm@10.33.2",
   "engines": {
     "node": ">=22"
+  },
+  "overrides": {
+    "eslint-plugin-jsx-a11y": {
+      "eslint": "$eslint"
+    },
+    "eslint-plugin-react": {
+      "eslint": "$eslint"
+    }
   }
 }

@@ -2,20 +2,16 @@
 
 ## 1. 런타임
 
-- Node 22 (`.nvmrc`, `engines.node >=22`), pnpm 10 (`packageManager`).
+- Node 22 (`.nvmrc`, `engines.node >=22`), npm(Node 22 에 들어 있는 npm 10).
 - TypeScript 5.9. typescript-eslint 가 지원하는 범위(< 6.1)로 묶어 둔다. TS 7 로 올리려면 typescript-eslint 지원부터 확인한다.
 
-## 2. 의존성 설치 정책 (`pnpm-workspace.yaml`)
+## 2. 의존성 설치 정책 (`package.json`, `package-lock.json`)
 
-| 설정                        | 의미                                        | 이유                                                                                  |
-| --------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `autoInstallPeers: false`   | peer 의존성을 자동 설치하지 않음(직접 명시) | lockfile 에 기록되는 값이라 PC 전역 설정에 맡기면 다른 PC 의 frozen install 이 깨진다 |
-| `minimumReleaseAge: 10080`  | 공개 7일이 안 된 버전은 설치하지 않음       | 탈취된 계정으로 올린 악성 버전은 보통 며칠 안에 신고돼 내려간다                       |
-| `blockExoticSubdeps: true`  | git·tarball URL 하위 의존성 차단            | 레지스트리 밖 코드가 몰래 들어오는 길                                                 |
-| `trustPolicy: no-downgrade` | 이전 버전보다 출처 증명이 약해진 버전 차단  | 계정 탈취 정황                                                                        |
-| `trustPolicyExclude`        | 위 정책 예외                                | 배포 방식만 바뀐 것을 확인한 패키지. **날짜와 확인 근거를 주석으로**                  |
-
-- `eslint-config-next` 는 쓰지 않는다. 하위 의존성 하나가 `no-downgrade` 에 걸려서, 같은 내용을 플러그인(`@next/eslint-plugin-next`, `typescript-eslint`, `eslint-plugin-react-hooks`)으로 직접 구성했다.
+- 버전은 `package-lock.json` 에 고정한다. 하위 의존성까지 같은 버전이 설치된다. 처음 받은 사람은 `npm install`(또는 lock 그대로 `npm ci`).
+- 새 의존성은 공개된 지 며칠 지난 버전을 고른다. 탈취된 계정으로 올린 악성 버전은 보통 며칠 안에 신고돼 내려간다. 넣을 때 `npm view <패키지> time` 으로 배포일을 확인한다.
+- `overrides`: `eslint-plugin-jsx-a11y`·`eslint-plugin-react` 는 아직 peer 로 eslint 9 까지만 적어 두었다. 둘 다 eslint 10 에서 동작하고(`npm run lint` 와 `tests/eslint-rules.test.ts` 로 확인), npm 이 peer 충돌로 설치를 멈추지 않게 이 두 패키지에서만 eslint 를 프로젝트의 eslint 로 맞춘다. 전역 `legacy-peer-deps` 는 쓰지 않는다(다른 peer 충돌까지 가려진다).
+- 설치 스크립트를 실행하는 패키지는 `lefthook`(git 훅 설치)과 macOS 선택 패키지 `fsevents` 뿐이다. 늘어나면 이유를 확인한다.
+- `eslint-config-next` 는 쓰지 않는다. 하위 의존성 하나의 출처 증명(provenance)이 이전 버전보다 약해져 있어서, 같은 내용을 플러그인(`@next/eslint-plugin-next`, `typescript-eslint`, `eslint-plugin-react-hooks`)으로 직접 구성했다.
 - 새 의존성을 넣기 전에: 표준 API·이미 있는 의존성으로 안 되는지 먼저 본다. 넣으면 `context/decisions.md` 에 이유를 남긴다.
 
 ## 3. Claude Code 설정 (`.claude/`)
@@ -34,12 +30,12 @@
 
 ## 4. git 훅 (lefthook)
 
-`pnpm install` 때 `prepare` 가 `lefthook install` 을 실행한다(`.git` 이 있을 때만).
+`npm install` 때 `prepare` 가 `lefthook install` 을 실행한다(`.git` 이 있을 때만).
 
 - pre-commit: 스테이징된 파일에 prettier + eslint(고칠 수 있는 것은 고쳐서 다시 스테이징), 우회 표식 검사
-- pre-push: `pnpm verify`
+- pre-push: `npm run verify`
 
 ## 5. CI 는 없다
 
-검사는 로컬 git 훅이 맡는다(pre-push 의 `pnpm verify`). 과제 저장소라 같은 검사를 GitHub Actions 에서 한 번 더 돌리지 않는다.
-e2e(`pnpm e2e`)는 UI 를 바꿨으면 로컬에서 돌린다 — 카카오 대신 가짜 카카오 서버(`e2e/fake-kakao.mjs`)가 고정 응답을 주므로 실제 키가 필요 없다(`playwright.config.ts`).
+검사는 로컬 git 훅이 맡는다(pre-push 의 `npm run verify`). 과제 저장소라 같은 검사를 GitHub Actions 에서 한 번 더 돌리지 않는다.
+e2e(`npm run e2e`)는 UI 를 바꿨으면 로컬에서 돌린다 — 카카오 대신 가짜 카카오 서버(`e2e/fake-kakao.mjs`)가 고정 응답을 주므로 실제 키가 필요 없다(`playwright.config.ts`).

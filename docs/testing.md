@@ -2,15 +2,15 @@
 
 ## 1. 명령
 
-| 명령             | 하는 일                                           | 언제                                       |
-| ---------------- | ------------------------------------------------- | ------------------------------------------ |
-| `pnpm typecheck` | `next typegen`(라우트 타입 생성) → `tsc --noEmit` | 항상                                       |
-| `pnpm lint`      | eslint → `check-structure` → `check-workarounds`  | 항상                                       |
-| `pnpm test`      | vitest (단위 + 프록시 + lint 규칙 테스트)         | 항상                                       |
-| `pnpm knip`      | 안 쓰는 파일·export·의존성                        | 항상                                       |
-| `pnpm verify`    | 위 넷을 순서대로. **완료 기준**                   | 작업을 끝낼 때, push 때(lefthook pre-push) |
-| `pnpm e2e`       | Playwright(운영 빌드, 가짜 카카오 서버)           | UI·데이터 흐름을 바꿨을 때                 |
-| `pnpm build`     | 운영 빌드                                         | 배포 설정을 바꿨을 때                      |
+| 명령                | 하는 일                                           | 언제                                       |
+| ------------------- | ------------------------------------------------- | ------------------------------------------ |
+| `npm run typecheck` | `next typegen`(라우트 타입 생성) → `tsc --noEmit` | 항상                                       |
+| `npm run lint`      | eslint → `check-structure` → `check-workarounds`  | 항상                                       |
+| `npm test`          | vitest (단위 + 프록시 + lint 규칙 테스트)         | 항상                                       |
+| `npm run knip`      | 안 쓰는 파일·export·의존성                        | 항상                                       |
+| `npm run verify`    | 위 넷을 순서대로. **완료 기준**                   | 작업을 끝낼 때, push 때(lefthook pre-push) |
+| `npm run e2e`       | Playwright(운영 빌드, 가짜 카카오 서버)           | UI·데이터 흐름을 바꿨을 때                 |
+| `npm run build`     | 운영 빌드                                         | 배포 설정을 바꿨을 때                      |
 
 판단은 **exit code** 로 한다. `| tail` 로 출력을 자르면 실패가 가려지니 쓰지 않는다.
 
@@ -38,7 +38,7 @@
 - 고정 응답은 카카오 응답 모양(`meta`, `documents`)을 따른다. 실패 경로는 그 요청만 `page.route` 로 가로채 만든다(`search-error.spec.ts`: 다음 페이지 502 → "다시 시도"). 실패 분류 자체는 단위 테스트(`create-axios.test.ts`, `kakao-proxy.test.ts`)가 맡는다.
 - 콘솔 에러가 하나라도 나면 실패한다(`e2e/fixtures.ts`). hydration 불일치가 콘솔 에러로 나오기 때문이다. 실패를 일부러 만드는 테스트만 `test.use({ allowedConsoleErrors: [/502/] })` 로 그 메시지를 허용한다.
 - localStorage(찜·검색 기록)는 테스트마다 새 브라우저 컨텍스트라 비어 있다. 미리 채워야 하면 `addInitScript` 로 넣는다.
-- 처음 한 번 브라우저 설치: `pnpm exec playwright install chromium-headless-shell`.
+- 처음 한 번 브라우저 설치: `npx playwright install chromium-headless-shell`.
 
 ## 4. 새 lint 규칙을 추가할 때
 

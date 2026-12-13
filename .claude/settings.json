@@ -2,18 +2,18 @@
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "permissions": {
     "allow": [
-      "Bash(pnpm typecheck)",
-      "Bash(pnpm lint)",
-      "Bash(pnpm test)",
-      "Bash(pnpm test *)",
-      "Bash(pnpm knip)",
-      "Bash(pnpm verify)",
-      "Bash(pnpm e2e)",
-      "Bash(pnpm e2e *)",
-      "Bash(pnpm build)",
-      "Bash(pnpm format)",
-      "Bash(pnpm exec vitest *)",
-      "Bash(pnpm exec eslint *)"
+      "Bash(npm run typecheck)",
+      "Bash(npm run lint)",
+      "Bash(npm test)",
+      "Bash(npm test *)",
+      "Bash(npm run knip)",
+      "Bash(npm run verify)",
+      "Bash(npm run e2e)",
+      "Bash(npm run e2e *)",
+      "Bash(npm run build)",
+      "Bash(npm run format)",
+      "Bash(npx vitest *)",
+      "Bash(npx eslint *)"
     ],
     "ask": [
       "Edit(/eslint.config.mjs)",
@@ -22,7 +22,6 @@
       "Edit(/knip.json)",
       "Edit(/tsconfig.json)",
       "Edit(/lefthook.yml)",
-      "Edit(/pnpm-workspace.yaml)",
       "Edit(/tests/eslint-rules.test.ts)",
       "Edit(/.claude/**)",
       "Bash(git push --force*)",

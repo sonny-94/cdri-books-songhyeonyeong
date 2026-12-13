@@ -1,7 +1,7 @@
 # 코드 스타일·컴포넌트 규칙
 
-모두 `pnpm lint`(eslint + scripts)가 막는다. 규칙마다 실제로 막히는지 `tests/eslint-rules.test.ts` 가 위반 예시로 확인한다.
-lint 는 세 곳에서 강제된다: 파일을 고칠 때(Claude 훅 `.claude/hooks/lint-edited.mjs`), 커밋할 때(lefthook pre-commit: staged 파일 eslint --fix), push(lefthook pre-push: `pnpm verify`).
+모두 `npm run lint`(eslint + scripts)가 막는다. 규칙마다 실제로 막히는지 `tests/eslint-rules.test.ts` 가 위반 예시로 확인한다.
+lint 는 세 곳에서 강제된다: 파일을 고칠 때(Claude 훅 `.claude/hooks/lint-edited.mjs`), 커밋할 때(lefthook pre-commit: staged 파일 eslint --fix), push(lefthook pre-push: `npm run verify`).
 
 ## 1. 컴포넌트
 

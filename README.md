@@ -15,12 +15,12 @@
 
 ## 실행 방법 및 환경 설정
 
-Node.js 22 이상(`.nvmrc`), pnpm 10 이상이 필요합니다.
+Node.js 22 이상(`.nvmrc`)이 필요합니다. npm 은 Node.js 에 들어 있습니다.
 
 ```bash
-pnpm install
+npm install
 cp .env.example .env   # KAKAO_REST_API_KEY 에 카카오 REST API 키를 넣습니다
-pnpm dev               # http://localhost:3000
+npm run dev            # http://localhost:3000
 ```
 
 | 환경 변수              | 설명                                                                        |
@@ -32,10 +32,10 @@ pnpm dev               # http://localhost:3000
 `.env` 는 `.gitignore` 에 포함되어 저장소에 올라가지 않습니다.
 
 ```bash
-pnpm build && pnpm start   # 운영 빌드로 실행
-pnpm verify                # 타입 검사 → lint(eslint·구조 검사) → 단위 테스트 → 미사용 코드 검사(knip)
-pnpm e2e                   # 브라우저 테스트(운영 빌드 + 가짜 카카오 서버, 실제 키 불필요)
-                           # 처음 한 번: pnpm exec playwright install chromium-headless-shell
+npm run build && npm start   # 운영 빌드로 실행
+npm run verify               # 타입 검사 → lint(eslint·구조 검사) → 단위 테스트 → 미사용 코드 검사(knip)
+npm run e2e                  # 브라우저 테스트(운영 빌드 + 가짜 카카오 서버, 실제 키 불필요)
+                             # 처음 한 번: npx playwright install chromium-headless-shell
 ```
 
 | 테스트                      | 확인하는 것                                                                                                                                             |

@@ -18,10 +18,10 @@ const changed = status.stdout
 if (changed.length === 0) process.exit(0)
 
 const failures = []
-const typecheck = run('pnpm', ['typecheck'])
+const typecheck = run('npm', ['run', 'typecheck'])
 if (typecheck.status !== 0) failures.push(`[typecheck]\n${typecheck.stdout.slice(-4000)}`)
 
-const tests = run('pnpm', ['exec', 'vitest', 'related', '--run', '--passWithNoTests', ...changed])
+const tests = run('npx', ['vitest', 'related', '--run', '--passWithNoTests', ...changed])
 if (tests.status !== 0) failures.push(`[vitest related]\n${tests.stdout.slice(-4000)}`)
 
 if (failures.length) {
