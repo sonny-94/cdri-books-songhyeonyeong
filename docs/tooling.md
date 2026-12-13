@@ -42,4 +42,4 @@
 ## 5. CI 는 없다
 
 검사는 로컬 git 훅이 맡는다(pre-push 의 `pnpm verify`). 과제 저장소라 같은 검사를 GitHub Actions 에서 한 번 더 돌리지 않는다.
-e2e(`pnpm e2e`)는 UI 를 바꿨으면 로컬에서 돌린다 — 카카오 요청은 테스트가 `page.route` 로 가로채 고정 응답을 주므로 실제 키가 필요 없다(`playwright.config.ts`).
+e2e(`pnpm e2e`)는 UI 를 바꿨으면 로컬에서 돌린다 — 카카오 대신 가짜 카카오 서버(`e2e/fake-kakao.mjs`)가 고정 응답을 주므로 실제 키가 필요 없다(`playwright.config.ts`).

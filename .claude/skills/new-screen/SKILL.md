@@ -25,5 +25,5 @@ description: 새 화면(라우트)을 추가한다. "X 페이지 만들어줘", 
    - 데이터가 없으면 동기 함수로 view 하나만(`app/wishlist/page.tsx`). 제목은 `export const metadata`.
    - 정적 렌더 화면에서 nuqs·`useSearchParams` 를 읽는 클라이언트 영역을 두면 `<Suspense fallback={…}>` 로 감싼다. `searchParams` 를 읽는 page 는 동적 렌더라 필요 없다.
    - 헤더 내비게이션이 필요하면 `widgets/app-header` 에 링크 추가.
-5. **e2e** `e2e/` 에 화면 진입 + 콘솔 에러 없음 + 빈 상태 + (URL 상태가 있으면) 새로고침·뒤로 가기 시나리오. 카카오 응답은 `page.route('**/api/kakao/**', …)` 로 고정한다 — 브라우저 요청만 가로챈다. 서버 첫 페이지 요청은 가로챌 수 없으니(더미 키라 실패 → `app/error.tsx`) 검색 시나리오는 `/` 에서 검색어를 입력해 시작한다(docs/testing.md §3).
+5. **e2e** `e2e/` 에 화면 진입 + 콘솔 에러 없음 + 빈 상태 + (URL 상태가 있으면) 새로고침·뒤로 가기 시나리오. 카카오 응답은 가짜 카카오 서버(`e2e/fake-kakao.mjs`)가 준다 — 서버 렌더와 프록시가 둘 다 부르므로 `?q` 로 바로 열어도 된다(docs/testing.md §3).
 6. `pnpm verify && pnpm e2e`.

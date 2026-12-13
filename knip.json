@@ -1,6 +1,12 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["scripts/*.mjs", "eslint/*.mjs", "tests/**/*.test.ts", "e2e/**/*.spec.ts"],
+  "entry": [
+    "scripts/*.mjs",
+    "eslint/*.mjs",
+    "tests/**/*.test.ts",
+    "e2e/**/*.spec.ts",
+    "e2e/fake-kakao.mjs"
+  ],
   "project": ["src/**/*.{ts,tsx}", "scripts/**/*.mjs", "eslint/**/*.mjs"],
   "ignoreDependencies": ["tailwindcss"]
 }
