@@ -68,41 +68,44 @@ export function BookRow({ book, wishlistSlot }: Props) {
             </div>
           </div>
         )}
-        <Collapsible.Content className="flex pt-6 pr-4 pb-10 pl-13.5">
-          <BookThumbnail book={book} width={210} height={280} overlay={wishlistSlot} />
-          <div className="mt-5 ml-8 flex min-w-0 flex-1 flex-col gap-4">
-            <h3 className="flex items-center gap-4">
-              <span className="typo-title3 text-fg-primary">{book.title}</span>
-              <span className="typo-body2 text-fg-subtitle">{authors}</span>
-            </h3>
-            <section className="flex flex-col gap-3">
-              <h4 className="typo-body2-bold text-fg-primary">책 소개</h4>
-              <p className="text-small text-fg-primary leading-4 font-medium whitespace-pre-line">
-                {book.contents || '책 소개가 없습니다.'}
-              </p>
-            </section>
-          </div>
-          <div className="ml-12 flex shrink-0 flex-col items-end justify-between">
-            {toggle}
-            <div className="flex flex-col items-end gap-7">
-              <dl className="grid grid-cols-[auto_auto] items-center justify-end gap-x-2 gap-y-2">
-                <dt className="typo-small text-fg-subtitle">원가</dt>
-                <dd
-                  className={cn(
-                    'text-title3 text-fg-primary leading-[18px]',
-                    book.salePrice === null ? 'font-bold' : 'font-light line-through',
+        {/* 접힌 줄(h-25)에서 펼쳐지고, 닫힐 때는 접힌 줄이 먼저 돌아와 남은 높이만 줄어든다 — 전체 높이가 끊기지 않는다 */}
+        <Collapsible.Content className="motion-safe:data-[state=closed]:animate-expand-close motion-safe:data-[state=open]:animate-expand-open overflow-hidden [--collapsed-height:--spacing(25)]">
+          <div className="flex pt-6 pr-4 pb-10 pl-13.5">
+            <BookThumbnail book={book} width={210} height={280} overlay={wishlistSlot} />
+            <div className="mt-5 ml-8 flex min-w-0 flex-1 flex-col gap-4">
+              <h3 className="flex items-center gap-4">
+                <span className="typo-title3 text-fg-primary">{book.title}</span>
+                <span className="typo-body2 text-fg-subtitle">{authors}</span>
+              </h3>
+              <section className="flex flex-col gap-3">
+                <h4 className="typo-body2-bold text-fg-primary">책 소개</h4>
+                <p className="text-small text-fg-primary leading-4 font-medium whitespace-pre-line">
+                  {book.contents || '책 소개가 없습니다.'}
+                </p>
+              </section>
+            </div>
+            <div className="ml-12 flex shrink-0 flex-col items-end justify-between">
+              {toggle}
+              <div className="flex flex-col items-end gap-7">
+                <dl className="grid grid-cols-[auto_auto] items-center justify-end gap-x-2 gap-y-2">
+                  <dt className="typo-small text-fg-subtitle">원가</dt>
+                  <dd
+                    className={cn(
+                      'text-title3 text-fg-primary leading-[18px]',
+                      book.salePrice === null ? 'font-bold' : 'font-light line-through',
+                    )}
+                  >
+                    {won(book.price)}
+                  </dd>
+                  {book.salePrice === null ? null : (
+                    <>
+                      <dt className="typo-small text-fg-subtitle">할인가</dt>
+                      <dd className="typo-title3 text-fg-primary">{won(book.salePrice)}</dd>
+                    </>
                   )}
-                >
-                  {won(book.price)}
-                </dd>
-                {book.salePrice === null ? null : (
-                  <>
-                    <dt className="typo-small text-fg-subtitle">할인가</dt>
-                    <dd className="typo-title3 text-fg-primary">{won(book.salePrice)}</dd>
-                  </>
-                )}
-              </dl>
-              {purchaseLink('w-[240px]')}
+                </dl>
+                {purchaseLink('w-[240px]')}
+              </div>
             </div>
           </div>
         </Collapsible.Content>

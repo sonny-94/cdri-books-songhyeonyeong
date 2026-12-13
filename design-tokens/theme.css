@@ -45,6 +45,9 @@
   /* === Motion === 팝업(Popover·Select)이 열리고 닫힐 때. Radix 의 data-state(open/closed)에 붙인다 */
   --animate-popup-in: popup-in 150ms ease-out;
   --animate-popup-out: popup-out 100ms ease-in;
+  /* 펼침(Collapsible). 닫힌 모양의 높이가 0 이 아니면 --collapsed-height 로 준다 */
+  --animate-expand-open: expand-open 200ms ease-out;
+  --animate-expand-close: expand-close 200ms ease-in;
 
   @keyframes popup-in {
     from {
@@ -56,6 +59,22 @@
     to {
       opacity: 0;
       transform: translateY(-4px) scale(0.97);
+    }
+  }
+  @keyframes expand-open {
+    from {
+      height: var(--collapsed-height, 0px);
+    }
+    to {
+      height: var(--radix-collapsible-content-height);
+    }
+  }
+  @keyframes expand-close {
+    from {
+      height: calc(var(--radix-collapsible-content-height) - var(--collapsed-height, 0px));
+    }
+    to {
+      height: 0;
     }
   }
 }
