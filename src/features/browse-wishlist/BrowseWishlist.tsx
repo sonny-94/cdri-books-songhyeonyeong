@@ -27,7 +27,7 @@ export function BrowseWishlist({ renderAction }: { renderAction: (book: Book) =>
   const visible = wishlist.slice(0, visibleCount)
 
   return (
-    <section className="flex flex-col gap-9">
+    <section className="flex flex-col gap-10">
       <ResultCount label="찜한 책" count={wishlist.length} />
       {wishlist.length === 0 ? (
         <EmptyState message="찜한 책이 없습니다." />

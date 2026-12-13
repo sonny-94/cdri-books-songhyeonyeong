@@ -19,14 +19,11 @@ export function AppHeader() {
   const pathname = usePathname()
 
   return (
-    <header className="min-h-header relative flex flex-wrap items-center justify-between gap-x-10 gap-y-3 px-5 py-4 min-[1440px]:px-40 md:px-10">
-      <Link href="/" className="typo-title1 text-black">
+    <header className="min-h-header flex flex-wrap items-center justify-between gap-x-10 gap-y-3 px-5 pt-3 pb-5 md:px-10 xl:justify-start xl:gap-x-[400px] xl:px-40">
+      <Link href="/" className="typo-title1 text-fg-primary">
         CERTICOS BOOKS
       </Link>
-      <nav
-        aria-label="주 메뉴"
-        className="min-[1440px]:absolute min-[1440px]:left-1/2 min-[1440px]:-translate-x-1/2"
-      >
+      <nav aria-label="주 메뉴">
         <ul className="flex gap-8 md:gap-14">
           {NAV.map(({ href, label }) => {
             const current = pathname === href
@@ -36,7 +33,7 @@ export function AppHeader() {
                   href={href === '/' ? getLastSearchHref() : href}
                   aria-current={current ? 'page' : undefined}
                   className={cn(
-                    'typo-body1 text-fg-primary border-b pb-1',
+                    'typo-body1 text-fg-primary border-b pb-1.5',
                     current ? 'border-primary' : 'border-transparent',
                   )}
                 >

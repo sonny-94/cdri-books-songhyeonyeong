@@ -97,7 +97,7 @@ export function SearchBar({ defaultValue, history, onSearch, onRemoveHistory }: 
           hidden={!open}
           // 목록을 눌러도 입력창이 포커스를 잃지 않게(잃으면 onBlur 로 목록이 먼저 닫힌다)
           onMouseDown={(event) => event.preventDefault()}
-          className="flex flex-col gap-4 pt-2 pr-6 pl-[51px]"
+          className="flex flex-col pt-1.5 pr-6 pl-[51px]"
         >
           {history.map((keyword, index) => (
             <li
@@ -115,7 +115,7 @@ export function SearchBar({ defaultValue, history, onSearch, onRemoveHistory }: 
                 type="button"
                 tabIndex={-1}
                 onClick={() => submit(keyword)}
-                className="hover:text-fg-primary min-w-0 truncate text-left"
+                className="hover:text-fg-primary min-w-0 flex-1 truncate py-3 text-left"
               >
                 {keyword}
               </button>
@@ -126,7 +126,7 @@ export function SearchBar({ defaultValue, history, onSearch, onRemoveHistory }: 
                 onClick={() => onRemoveHistory(keyword)}
                 className="text-fg-primary"
               >
-                <Icon name="close" size={24} />
+                <Icon name="close-thin" size={24} />
               </button>
             </li>
           ))}

@@ -41,7 +41,7 @@ export function SearchResultList({
   const totalCount = data.pages[0]?.totalCount ?? 0
 
   return (
-    <section className="flex flex-col gap-9">
+    <section className="flex flex-col gap-10">
       <ResultCount label="도서 검색 결과" count={totalCount} />
       {books.length === 0 ? (
         <EmptyState message="검색된 결과가 없습니다." />

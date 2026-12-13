@@ -50,7 +50,7 @@ export function DetailSearchPopover({ onSearch }: Props) {
         type="button"
         aria-label="상세 검색 닫기"
         onClick={() => setOpen(false)}
-        className="text-fg-subtitle absolute top-2 right-2"
+        className="text-ui-gray absolute top-2 right-2"
       >
         <Icon name="close" size={20} />
       </button>

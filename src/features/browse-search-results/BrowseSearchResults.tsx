@@ -28,7 +28,7 @@ export function BrowseSearchResults({ filter, renderAction, onLoadedPagesChange 
 
   if (!deferredFilter) {
     return (
-      <section className="flex flex-col gap-9">
+      <section className="flex flex-col gap-10">
         <ResultCount label="도서 검색 결과" count={0} />
         <EmptyState message="검색된 결과가 없습니다." />
       </section>

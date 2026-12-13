@@ -8,7 +8,10 @@ type Props = {
   label: string
 }
 
-/** 찜 하트(피그마 Icon). 찜하면 빨간 하트, 아니면 흰 테두리 하트. */
+/**
+ * 찜 하트(피그마 like/fill·like/line). 찜하면 빨간 하트, 아니면 회색 테두리 하트.
+ * 표지 위에 얹히므로 밝은 표지에서도 보이게 얇은 그림자를 둘렀다.
+ */
 export function HeartButton({ pressed, onToggle, label }: Props) {
   return (
     <button
@@ -19,10 +22,9 @@ export function HeartButton({ pressed, onToggle, label }: Props) {
       className="flex size-6 items-center justify-center"
     >
       <Icon
-        name="heart"
+        name={pressed ? 'heart-fill' : 'heart-line'}
         size={24}
-        fill={pressed ? 'currentColor' : 'none'}
-        className={cn(pressed ? 'text-red' : 'text-white drop-shadow')}
+        className={cn('drop-shadow-[0_0_2px_rgb(0_0_0/0.45)]', pressed ? 'text-red' : 'text-gray')}
       />
     </button>
   )

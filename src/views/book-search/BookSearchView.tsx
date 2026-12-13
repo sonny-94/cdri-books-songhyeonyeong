@@ -15,9 +15,9 @@ export function BookSearchView() {
 
   return (
     <main className="content-container mt-20 flex flex-col pb-20">
-      <h2 className="typo-title2 text-fg-primary mb-4">도서 검색</h2>
+      <h2 className="typo-title2 text-fg-primary mb-7">도서 검색</h2>
       <SearchBooks />
-      <div className="mt-6">
+      <div className="mt-7">
         <SectionErrorBoundary title="검색 결과를 불러오지 못했습니다">
           <BrowseSearchResults
             filter={filter}

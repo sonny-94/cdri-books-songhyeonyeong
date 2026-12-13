@@ -44,8 +44,8 @@ export function BookRow({ book, wishlistSlot }: Props) {
         상세보기
         <Icon
           name="chevron-down"
-          size={14}
-          className={cn('transition-transform', expanded && 'rotate-180')}
+          size={24}
+          className={cn('text-ui-gray transition-transform', expanded && 'rotate-180')}
         />
       </Button>
     </Collapsible.Trigger>
@@ -70,24 +70,24 @@ export function BookRow({ book, wishlistSlot }: Props) {
         )}
         {/* 접힌 줄(h-25)에서 펼쳐지고, 닫힐 때는 접힌 줄이 먼저 돌아와 남은 높이만 줄어든다 — 전체 높이가 끊기지 않는다 */}
         <Collapsible.Content className="motion-safe:data-[state=closed]:animate-expand-close motion-safe:data-[state=open]:animate-expand-open overflow-hidden [--collapsed-height:--spacing(25)]">
-          <div className="flex flex-col gap-6 px-4 pt-6 pb-10 lg:flex-row lg:gap-0 lg:pl-13.5">
+          <div className="flex flex-col gap-6 px-4 pt-6.25 pb-9.75 lg:flex-row lg:gap-0 lg:pl-13.5">
             <BookThumbnail book={book} width={210} height={280} overlay={wishlistSlot} />
-            <div className="flex min-w-0 flex-1 flex-col gap-4 lg:mt-5 lg:ml-8">
+            <div className="flex min-w-0 flex-1 flex-col gap-6 lg:mt-6 lg:ml-8">
               <h3 className="flex items-center gap-4">
                 <span className="typo-title3 text-fg-primary">{book.title}</span>
                 <span className="typo-body2 text-fg-subtitle">{authors}</span>
               </h3>
-              <section className="flex flex-col gap-3">
+              <section className="flex flex-col gap-4.5">
                 <h4 className="typo-body2-bold text-fg-primary">책 소개</h4>
                 <p className="text-small text-fg-primary leading-4 font-medium whitespace-pre-line">
                   {book.contents || '책 소개가 없습니다.'}
                 </p>
               </section>
             </div>
-            <div className="flex shrink-0 flex-col items-end justify-between gap-6 lg:ml-12">
+            <div className="flex shrink-0 flex-col items-end justify-between gap-6 lg:ml-12 lg:pt-0.5">
               {toggle}
-              <div className="flex w-full flex-col items-end gap-7 lg:w-auto">
-                <dl className="grid grid-cols-[auto_auto] items-center justify-end gap-x-2 gap-y-2">
+              <div className="flex w-full flex-col items-end gap-8 lg:w-auto">
+                <dl className="grid grid-cols-[auto_auto] items-center justify-end gap-x-2 gap-y-4">
                   <dt className="typo-small text-fg-subtitle">원가</dt>
                   <dd
                     className={cn(

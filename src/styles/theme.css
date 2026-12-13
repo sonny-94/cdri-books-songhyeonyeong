@@ -8,6 +8,8 @@
   --color-primary: #4880ee;
   --color-red: #e84118;
   --color-gray: #dadada;
+  /* UI/Gray — 아이콘(꺾쇠·닫기) */
+  --color-ui-gray: #b1b8c0;
   --color-light-gray: #f2f4f6;
   --color-white: #fff;
   --color-black: #222;

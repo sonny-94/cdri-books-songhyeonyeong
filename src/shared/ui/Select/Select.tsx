@@ -37,7 +37,7 @@ export function Select<T extends string>({ value, options, onChange, label, clas
         )}
       >
         <SelectPrimitive.Value />
-        <SelectPrimitive.Icon className="text-fg-subtitle">
+        <SelectPrimitive.Icon className="text-ui-gray">
           <Icon name="chevron-down" size={20} />
         </SelectPrimitive.Icon>
       </SelectPrimitive.Trigger>
