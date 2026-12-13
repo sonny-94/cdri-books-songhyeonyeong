@@ -28,7 +28,7 @@
 ## 3. 어디서 잡나
 
 ```
-app/page.tsx (서버)              ← 첫 페이지 fetchInfiniteQuery 실패는 여기서 던진다 → app/error.tsx
+app/page.tsx (서버)              ← 첫 페이지 infiniteQuery 실패는 여기서 던진다 → app/error.tsx
  └ HydrationBoundary > BookSearchView
      └ SectionErrorBoundary       ← 결과 영역 (view 가 둔다)
          └ BrowseSearchResults
@@ -45,7 +45,7 @@ app/not-found.tsx                ← 없는 경로
 - "다시 시도"는 `useQueryErrorResetBoundary().reset()` 으로 쿼리 에러를 지운 뒤 `retry()` 로 영역을 다시 그린다. reset 없이 retry 만 하면 캐시에 남은 에러가 그대로 다시 던져진다.
 - 검색 결과 영역의 경계는 `key` 에 검색 조건을 넣는다. 다른 검색어로 검색하면 이전 실패 화면이 남지 않는다.
 - 페이지 전체를 실패시키지 말고, 실패할 수 있는 데이터 영역마다 `SectionErrorBoundary` 를 둔다. 헤더·검색창은 결과 영역이 실패해도 그대로 쓸 수 있어야 한다.
-- **서버 첫 페이지 실패**: `app/page.tsx` 의 `fetchInfiniteQuery` 가 던지고 `app/error.tsx` 가 받는다(로그도 거기서). 폴백 분기는 두지 않는다.
+- **서버 첫 페이지 실패**: `app/page.tsx` 의 `infiniteQuery` 가 던지고 `app/error.tsx` 가 받는다(로그도 거기서). 폴백 분기는 두지 않는다.
 - 경계는 실패를 `logError` 로 한 번 남긴다(`section failed`, `route failed`). 운영 환경에서 서버 컴포넌트 에러는 메시지가 가려지고 `digest` 만 오므로 digest 를 같이 남긴다.
 
 ## 4. 401 과 화면 처리

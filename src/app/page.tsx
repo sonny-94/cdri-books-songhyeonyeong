@@ -18,7 +18,7 @@ export default async function BookSearchPage({ searchParams }: PageProps<'/'>) {
   const filter = toBookSearchFilter(params)
   const queryClient = getQueryClient()
   if (filter) {
-    await queryClient.fetchInfiniteQuery({
+    await queryClient.infiniteQuery({
       ...bookQueries.search(filter, getServerKakaoApi()),
       pages: params.page ?? 1,
     })

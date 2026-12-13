@@ -6,7 +6,7 @@
 카카오 책 검색 — 첫 페이지는 서버, 이후는 브라우저
   요청(?q·?target·?page) → app/page.tsx (async 서버 컴포넌트)
             ├ parseBookSearchParams → toBookSearchFilter       (클라이언트 hook 과 같은 parser·함수)
-            ├ ?q 있음: fetchInfiniteQuery({ ...bookQueries.search(filter, getServerKakaoApi()), pages: ?page ?? 1 })
+            ├ ?q 있음: infiniteQuery({ ...bookQueries.search(filter, getServerKakaoApi()), pages: ?page ?? 1 })
             │          → bookRepository → bookApi → 서버 인스턴스 ─► 카카오 Open API (KakaoAK <키>, 직접)
             │    실패 → 던짐 → app/error.tsx
             └ <HydrationBoundary state={dehydrate(queryClient)}><BookSearchView/>  (결과가 HTML 에)
@@ -146,7 +146,7 @@ export default async function BookSearchPage({ searchParams }: PageProps<'/'>) {
   const queryClient = getQueryClient() // 요청마다 하나
   if (filter) {
     // 실패하면 던진다 → app/error.tsx
-    await queryClient.fetchInfiniteQuery({
+    await queryClient.infiniteQuery({
       ...bookQueries.search(filter, getServerKakaoApi()),
       pages: params.page ?? 1,
     })
@@ -180,17 +180,17 @@ const deferredFilter = useDeferredValue(filter)
 </Suspense>
 ```
 
-| 부분            | 규칙                                                                                                                     | 이유                                                                                   |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| QueryClient     | `shared/query` 의 `getQueryClient()` — 서버 렌더는 요청마다 하나, 브라우저는 탭마다 하나                                 | 요청 간 캐시가 섞이지 않고, Suspense 가 첫 렌더를 버려도 캐시를 잃지 않는다            |
-| 서버 첫 페이지  | `app/page.tsx` 가 `parseBookSearchParams`·`toBookSearchFilter` 로 URL 을 읽고 `fetchInfiniteQuery` → `HydrationBoundary` | 새로고침·공유 링크에서 결과가 HTML 에 바로 있다. 키가 같아 브라우저가 다시 받지 않는다 |
-| 서버 실패       | `fetchInfiniteQuery` 가 던져 `app/error.tsx`                                                                             | 폴백 분기 없이 에러 경계 하나로                                                        |
-| 브라우저 저장소 | 찜 목록은 `BrowseWishlistClientOnly`(`ssr: false` + `loading` 스켈레톤)                                                  | 서버가 빈 상태를 그렸다가 바뀌는 깜빡임이 없다                                         |
-| URL 읽기        | parser 는 `bookSearchParsers` 하나. 서버는 `createLoader`(`parseBookSearchParams`), 클라이언트는 `useQueryStates`        | 서버와 브라우저가 같은 검색 조건·같은 쿼리 키를 만든다                                 |
-| 섹션            | 데이터 영역마다 `SectionErrorBoundary` > `Suspense(스켈레톤)`                                                            | 영역별로 따로 실패한다                                                                 |
-| content         | `useSuspenseInfiniteQuery`(또는 `useSuspenseQuery`)로 읽기만. `useQuery`·`useInfiniteQuery` 는 lint 가 막는다            | 로딩·에러는 Suspense 와 경계가 맡는다                                                  |
-| 키가 바뀔 때    | 검색 조건이 바뀌면 `useDeferredValue` 로 새 결과가 올 때까지 이전 결과를 유지. Suspense 는 검색이 바뀌어도 그대로 둔다   | 검색마다 스켈레톤이 깜빡이지 않는다                                                    |
-| 경계 초기화     | 결과 영역의 `SectionErrorBoundary`(Suspense 안쪽)는 `key` 에 검색 조건을 넣는다                                          | 실패 뒤 다른 검색을 하면 실패 화면이 남지 않는다                                       |
+| 부분            | 규칙                                                                                                                   | 이유                                                                                   |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| QueryClient     | `shared/query` 의 `getQueryClient()` — 서버 렌더는 요청마다 하나, 브라우저는 탭마다 하나                               | 요청 간 캐시가 섞이지 않고, Suspense 가 첫 렌더를 버려도 캐시를 잃지 않는다            |
+| 서버 첫 페이지  | `app/page.tsx` 가 `parseBookSearchParams`·`toBookSearchFilter` 로 URL 을 읽고 `infiniteQuery` → `HydrationBoundary`    | 새로고침·공유 링크에서 결과가 HTML 에 바로 있다. 키가 같아 브라우저가 다시 받지 않는다 |
+| 서버 실패       | `infiniteQuery` 가 던져 `app/error.tsx`                                                                                | 폴백 분기 없이 에러 경계 하나로                                                        |
+| 브라우저 저장소 | 찜 목록은 `BrowseWishlistClientOnly`(`ssr: false` + `loading` 스켈레톤)                                                | 서버가 빈 상태를 그렸다가 바뀌는 깜빡임이 없다                                         |
+| URL 읽기        | parser 는 `bookSearchParsers` 하나. 서버는 `createLoader`(`parseBookSearchParams`), 클라이언트는 `useQueryStates`      | 서버와 브라우저가 같은 검색 조건·같은 쿼리 키를 만든다                                 |
+| 섹션            | 데이터 영역마다 `SectionErrorBoundary` > `Suspense(스켈레톤)`                                                          | 영역별로 따로 실패한다                                                                 |
+| content         | `useSuspenseInfiniteQuery`(또는 `useSuspenseQuery`)로 읽기만. `useQuery`·`useInfiniteQuery` 는 lint 가 막는다          | 로딩·에러는 Suspense 와 경계가 맡는다                                                  |
+| 키가 바뀔 때    | 검색 조건이 바뀌면 `useDeferredValue` 로 새 결과가 올 때까지 이전 결과를 유지. Suspense 는 검색이 바뀌어도 그대로 둔다 | 검색마다 스켈레톤이 깜빡이지 않는다                                                    |
+| 경계 초기화     | 결과 영역의 `SectionErrorBoundary`(Suspense 안쪽)는 `key` 에 검색 조건을 넣는다                                        | 실패 뒤 다른 검색을 하면 실패 화면이 남지 않는다                                       |
 
 **실패 처리 — 그 영역의 에러 경계가 받는다.** `useSuspenseInfiniteQuery` 가 던지면 그 영역의 `SectionErrorBoundary` 만 실패 화면이 된다(헤더·검색창은 그대로). "다시 시도"는 쿼리 에러를 지우고 다시 받는다(docs/errors-and-logging.md §3). 다음 페이지 요청이 실패하면 경계로 던지지 않고(이미 받은 결과는 그대로) 목록 아래에 스크롤 트리거 대신 "다음 검색 결과를 불러오지 못했습니다" + "다시 시도"(`fetchNextPage`) 버튼을 보인다(`SearchResultList` 의 `isFetchNextPageError`). 자동으로 다시 부르지 않는다.
 
@@ -239,7 +239,7 @@ const bookKeys = {
 - 잘못된 값은 parser 에서 정규화한다(공백뿐인 `?q` → `null`, `?target=abc` → `null` = 전체 검색). 화면 코드에서 방어하지 않는다.
 - 전체 검색(`target` 없음)과 상세 검색(`target` 있음)은 동시에 걸리지 않는다. 한쪽으로 검색하면 다른 쪽 조건을 지운다.
 - 검색은 `history: 'push'` — 뒤로 가기로 이전 검색 결과에 돌아간다. 새로고침·링크 공유에서도 같은 결과를 보인다.
-- `?page` 는 이어 받은 페이지 수다(`history: 'replace'`, 쿼리 키에는 들어가지 않는다). 서버는 `fetchInfiniteQuery({ ...bookQueries.search(filter, http), pages })` 로 그만큼 받는다. 새 검색은 `?page` 를 지운다.
+- `?page` 는 이어 받은 페이지 수다(`history: 'replace'`, 쿼리 키에는 들어가지 않는다). 서버는 `infiniteQuery({ ...bookQueries.search(filter, http), pages })` 로 그만큼 받는다. 새 검색은 `?page` 를 지운다.
 - 헤더의 "도서 검색" 메뉴는 마지막 검색 주소(`features/search-books/model/last-search.ts`, 탭 안 모듈 변수)로 간다. 찜 목록에 갔다 돌아와도 검색이 이어진다. 로고는 빈 검색(`/`)으로 간다.
 
 ## 9. 환경 변수
@@ -261,6 +261,6 @@ const bookKeys = {
 3. `entities/x/repository` 에 메서드 — 요청 `parse` → api → 응답 `parse`(변환 로직은 단위 테스트)
 4. `entities/x/queries` 에 키·`xQueries.y(params, http?)`(`queryOptions`/`infiniteQueryOptions`)
 5. `src/app/api/kakao/[...path]/route.ts` 의 `ALLOWED_PATHS` 에 경로 추가(목록 밖은 404, GET 만)
-6. 화면은 §5 패턴 — 첫 화면에 필요한 데이터는 `app/<route>/page.tsx` 가 서버 인스턴스로 `fetchInfiniteQuery` + `HydrationBoundary`(실패하면 던져 에러 경계), content 는 `useSuspense*Query`
+6. 화면은 §5 패턴 — 첫 화면에 필요한 데이터는 `app/<route>/page.tsx` 가 서버 인스턴스로 `infiniteQuery` + `HydrationBoundary`(실패하면 던져 에러 경계), content 는 `useSuspense*Query`
 
 `.claude/skills/new-entity` 가 이 순서를 따른다.

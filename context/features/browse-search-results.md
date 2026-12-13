@@ -19,7 +19,7 @@
 
 - container `BrowseSearchResults.tsx`(빈 상태, 조건마다 `SectionErrorBoundary key` > `Suspense` + `Skeleton`) → `SearchResultList.tsx`(`useSuspenseInfiniteQuery(bookQueries.search(filter))`, `VirtualList` + `InfiniteScrollTrigger`, `BookRow`).
 - 찜 버튼은 view 가 `renderAction` slot 으로, 페이지 수는 `onLoadedPagesChange` 콜백으로 넘긴다(feature 끼리 import 하지 않음).
-- 서버: `app/page.tsx` 가 `fetchInfiniteQuery({ ...bookQueries.search(filter, getServerKakaoApi()), pages: params.page ?? 1 })`, 실패는 `app/error.tsx`. 브라우저는 프록시 `/api/kakao`.
+- 서버: `app/page.tsx` 가 `infiniteQuery({ ...bookQueries.search(filter, getServerKakaoApi()), pages: params.page ?? 1 })`, 실패는 `app/error.tsx`. 브라우저는 프록시 `/api/kakao`.
 
 ## 검증
 

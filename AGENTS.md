@@ -59,7 +59,7 @@ app → views → widgets → features → entities → shared
 
 ```
 서버(첫 페이지)  app/page.tsx                       URL → parseBookSearchParams → toBookSearchFilter
-                                                     fetchInfiniteQuery(bookQueries.search(filter, getServerKakaoApi()))
+                                                     infiniteQuery(bookQueries.search(filter, getServerKakaoApi()))
                  src/shared/axios/kakao-server-axios.ts             KAKAO_API_BASE_URL 로 직접, getKakaoServerConfig().headers 를 헤더로
                  성공 → <HydrationBoundary><BookSearchView/>, 실패 → 던짐 → app/error.tsx
 브라우저(이후)   → /api/kakao/v3/search/book         app/api/kakao/[...path]/route.ts (GET 만)
@@ -74,7 +74,7 @@ features/browse-search-results               useSuspenseInfiniteQuery(bookQuerie
 
 - **REST API 키는 서버 env 에만.** `KAKAO_REST_API_KEY` 는 `src/shared/axios/kakao-server-axios.ts` 가 읽고, 헤더는 `src/shared/axios/kakao-server-axios.ts` 의 `getKakaoServerConfig().headers` 한 곳에서 만들어 프록시와 서버 인스턴스가 쓴다. `NEXT_PUBLIC_` 에 넣지 않는다. 이유: 브라우저 번들·요청에 키가 나가지 않게. 프록시가 있는 이유가 이것이고, 서버는 키를 가지고 있어 카카오를 직접 부른다.
 - **카카오 인스턴스는 둘이다.** 브라우저는 `kakaoAxios`(프록시 경유, 기본값), 서버는 `getServerKakaoApi()`(`src/shared/axios/kakao-server-axios.ts`) 를 `bookQueries.search(filter, http)` 에 넘긴다. `kakaoAxios` 는 상대 경로라 브라우저 전용이다. 이유: 같은 api·repository·queries·쿼리 키를 양쪽이 그대로 쓴다.
-- **서버 첫 페이지 실패는 던진다.** `app/page.tsx` 는 `fetchInfiniteQuery` 로 받고, 실패하면 그대로 던져 `app/error.tsx` 가 보여 준다(따로 폴백 분기를 두지 않는다). 찜 목록은 브라우저 저장소에만 있어 `BrowseWishlistClientOnly` 로 브라우저에서 처음 그린다. `useIsClient`·`useCanRender*` 같은 렌더 게이트로 흉내 내지 않는다(lint).
+- **서버 첫 페이지 실패는 던진다.** `app/page.tsx` 는 `infiniteQuery` 로 받고, 실패하면 그대로 던져 `app/error.tsx` 가 보여 준다(따로 폴백 분기를 두지 않는다). 찜 목록은 브라우저 저장소에만 있어 `BrowseWishlistClientOnly` 로 브라우저에서 처음 그린다. `useIsClient`·`useCanRender*` 같은 렌더 게이트로 흉내 내지 않는다(lint).
 - **서버에서 자기 자신의 `/api` 를 HTTP 로 부르지 않는다.** 요청 헤더(`x-forwarded-*`)로 주소를 만들면 SSRF 가 된다(lint).
 - axios 는 `shared/axios`·`shared/error` 밖에서 import 하지 않는다. 브라우저 인스턴스(`shared/axios/kakao-axios.ts`)는 `entities/*/api` 에서만, 서버 인스턴스(`kakao-server-axios`)는 app 에서만 import 한다(lint). `createAxios`·`Api` 타입은 다른 곳(`shared/axios/kakao-server-axios.ts`, repository·queries 의 `http` 인자)에서도 쓴다. `fetch` 는 `src/app/api/kakao/[...path]/route.ts` 에서만(lint).
 - 인터셉터는 분류만 한다. 토스트는 없다. 실패는 `SectionErrorBoundary` 가 화면에 보이고, 로그는 `shared/log` 로 남긴다.

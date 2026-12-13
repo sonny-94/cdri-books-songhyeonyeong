@@ -64,7 +64,7 @@ src/
 
 ```
 첫 페이지(SSR)
-  /?q=… ─▶ app/page.tsx(서버) ─ URL 파싱 ─ fetchInfiniteQuery
+  /?q=… ─▶ app/page.tsx(서버) ─ URL 파싱 ─ infiniteQuery
               getServerKakaoApi() ── Authorization: KakaoAK <키> ──▶ dapi.kakao.com
               성공 → 결과를 HTML 로 그리고 캐시를 HydrationBoundary 로 브라우저에 넘김
               실패 → 에러를 던져 app/error.tsx

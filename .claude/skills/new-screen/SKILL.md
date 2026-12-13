@@ -5,7 +5,7 @@ description: 새 화면(라우트)을 추가한다. "X 페이지 만들어줘", 
 
 # 새 화면 추가
 
-패턴: **page(서버)가 첫 화면에 필요한 카카오 데이터를 서버 인스턴스로 `fetchInfiniteQuery` 해 `HydrationBoundary` 안에 view 하나를 그림(실패하면 던져 에러 경계) → view(`'use client'`)가 제목을 그리고 영역마다 에러 경계, features 를 배치하고 feature 끼리는 slot·콜백 props 로 이어 줌 → localStorage 영역은 feature 의 `ClientOnly`(`ssr:false`)로 브라우저에서 처음 그림.**
+패턴: **page(서버)가 첫 화면에 필요한 카카오 데이터를 서버 인스턴스로 `infiniteQuery` 해 `HydrationBoundary` 안에 view 하나를 그림(실패하면 던져 에러 경계) → view(`'use client'`)가 제목을 그리고 영역마다 에러 경계, features 를 배치하고 feature 끼리는 slot·콜백 props 로 이어 줌 → localStorage 영역은 feature 의 `ClientOnly`(`ssr:false`)로 브라우저에서 처음 그림.**
 예제: `src/app/page.tsx`(URL 읽기·첫 페이지 prefetch) → `src/views/book-search/BookSearchView.tsx`(`SearchBooks` + `BrowseSearchResults` + 찜 버튼 slot). localStorage 예제: `views/wishlist` → `BrowseWishlistClientOnly`. 자세히: docs/data-flow.md §5.
 
 1. **데이터 준비.** 필요한 entity·쿼리가 없으면 `new-entity`.
@@ -21,7 +21,7 @@ description: 새 화면(라우트)을 추가한다. "X 페이지 만들어줘", 
    - 영역마다 `<SectionErrorBoundary title="…">` > feature container(또는 `<NameClientOnly />`). feature 끼리 이어 줄 것은 여기서 넘긴다(`renderAction={(book) => <WishlistToggle book={book} />}`, `onLoadedPagesChange={setLoadedPages}`).
    - `src/views/<screen>/index.ts` 로 공개.
 4. **page** `src/app/<route>/page.tsx` — 서버 쪽 조립.
-   - 카카오 데이터가 필요하면 async 로: feature 의 loader(`parseBookSearchParams`, 클라이언트와 같은 parser)·`toBookSearchFilter` 로 조건을 만든다 → `getQueryClient()` → `await queryClient.fetchInfiniteQuery({ ...xQueries.y(filter, getServerKakaoApi()), pages: params.page ?? 1 })`(이어 받은 페이지 수만큼, 실패하면 던져 `app/error.tsx`). `getServerKakaoApi` 는 app 에서만 import 한다(lint) → `<HydrationBoundary state={dehydrate(queryClient)}><ScreenView /></HydrationBoundary>`(`app/page.tsx` 참고).
+   - 카카오 데이터가 필요하면 async 로: feature 의 loader(`parseBookSearchParams`, 클라이언트와 같은 parser)·`toBookSearchFilter` 로 조건을 만든다 → `getQueryClient()` → `await queryClient.infiniteQuery({ ...xQueries.y(filter, getServerKakaoApi()), pages: params.page ?? 1 })`(이어 받은 페이지 수만큼, 실패하면 던져 `app/error.tsx`). `getServerKakaoApi` 는 app 에서만 import 한다(lint) → `<HydrationBoundary state={dehydrate(queryClient)}><ScreenView /></HydrationBoundary>`(`app/page.tsx` 참고).
    - 데이터가 없으면 동기 함수로 view 하나만(`app/wishlist/page.tsx`). 제목은 `export const metadata`.
    - 정적 렌더 화면에서 nuqs·`useSearchParams` 를 읽는 클라이언트 영역을 두면 `<Suspense fallback={…}>` 로 감싼다. `searchParams` 를 읽는 page 는 동적 렌더라 필요 없다.
    - 헤더 내비게이션이 필요하면 `widgets/app-header/AppHeader.tsx` 의 `NAV` 에 링크 추가.
