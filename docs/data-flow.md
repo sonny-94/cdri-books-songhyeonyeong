@@ -172,11 +172,12 @@ const { filter, setLoadedPages } = useBookSearch()
 // features/browse-search-results/BrowseSearchResults.tsx — 'use client'
 const deferredFilter = useDeferredValue(filter)
 // 검색 전이면 빈 상태, 검색 후면:
-<SectionErrorBoundary key={JSON.stringify(deferredFilter)} ...>
-  <Suspense fallback={<Skeleton ... />}>
+<Suspense fallback={<Skeleton ... />}>
+  {/* key 는 에러 경계에만. Suspense 까지 새로 만들면 지연 렌더 중에도 스켈레톤이 바로 보인다 */}
+  <SectionErrorBoundary key={JSON.stringify(deferredFilter)} ...>
     <SearchResultList filter={deferredFilter} ... /> {/* useSuspenseInfiniteQuery */}
-  </Suspense>
-</SectionErrorBoundary>
+  </SectionErrorBoundary>
+</Suspense>
 ```
 
 | 부분            | 규칙                                                                                                                     | 이유                                                                                   |
@@ -188,8 +189,8 @@ const deferredFilter = useDeferredValue(filter)
 | URL 읽기        | parser 는 `bookSearchParsers` 하나. 서버는 `createLoader`(`parseBookSearchParams`), 클라이언트는 `useQueryStates`        | 서버와 브라우저가 같은 검색 조건·같은 쿼리 키를 만든다                                 |
 | 섹션            | 데이터 영역마다 `SectionErrorBoundary` > `Suspense(스켈레톤)`                                                            | 영역별로 따로 실패한다                                                                 |
 | content         | `useSuspenseInfiniteQuery`(또는 `useSuspenseQuery`)로 읽기만. `useQuery`·`useInfiniteQuery` 는 lint 가 막는다            | 로딩·에러는 Suspense 와 경계가 맡는다                                                  |
-| 키가 바뀔 때    | 검색 조건이 바뀌면 `useDeferredValue` 로 새 결과가 올 때까지 이전 결과를 유지                                            | 검색마다 스켈레톤이 깜빡이지 않는다                                                    |
-| 경계 초기화     | 결과 영역의 `SectionErrorBoundary` 는 `key` 에 검색 조건을 넣는다                                                        | 실패 뒤 다른 검색을 하면 실패 화면이 남지 않는다                                       |
+| 키가 바뀔 때    | 검색 조건이 바뀌면 `useDeferredValue` 로 새 결과가 올 때까지 이전 결과를 유지. Suspense 는 검색이 바뀌어도 그대로 둔다   | 검색마다 스켈레톤이 깜빡이지 않는다                                                    |
+| 경계 초기화     | 결과 영역의 `SectionErrorBoundary`(Suspense 안쪽)는 `key` 에 검색 조건을 넣는다                                          | 실패 뒤 다른 검색을 하면 실패 화면이 남지 않는다                                       |
 
 **실패 처리 — 그 영역의 에러 경계가 받는다.** `useSuspenseInfiniteQuery` 가 던지면 그 영역의 `SectionErrorBoundary` 만 실패 화면이 된다(헤더·검색창은 그대로). "다시 시도"는 쿼리 에러를 지우고 다시 받는다(docs/errors-and-logging.md §3). 다음 페이지 요청이 실패하면 경계로 던지지 않고(이미 받은 결과는 그대로) 목록 아래에 스크롤 트리거 대신 "다음 검색 결과를 불러오지 못했습니다" + "다시 시도"(`fetchNextPage`) 버튼을 보인다(`SearchResultList` 의 `isFetchNextPageError`). 자동으로 다시 부르지 않는다.
 

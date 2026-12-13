@@ -29,7 +29,7 @@
 
 ## 3. 검색 조건이 바뀔 때
 
-- `BrowseSearchResults` 는 `useDeferredValue(filter)` 로 새 결과가 도착할 때까지 이전 결과를 그대로 보여 준다. 검색마다 스켈레톤으로 깜빡이지 않는다.
+- `BrowseSearchResults` 는 `useDeferredValue(filter)` 로 새 결과가 도착할 때까지 이전 결과를 그대로 보여 준다. 검색마다 스켈레톤으로 깜빡이지 않는다. 이때 `Suspense` 는 검색이 바뀌어도 그대로 두고 `key` 는 안쪽 에러 경계에만 준다 — Suspense 를 새로 만들면 처음 보는 경계라 지연 렌더 중에도 스켈레톤이 바로 보인다(e2e 로 확인).
 - 같은 조건의 결과는 `staleTime` 60초 동안 캐시에서 바로 그린다(뒤로 가기·같은 검색어 재검색). 창 포커스 때 다시 받지 않는다(`refetchOnWindowFocus: false`) — `shared/query/query-client.ts`.
 - 재시도는 다시 보내서 나아질 수 있는 실패(network·timeout·server)만 1회. 4xx 는 다시 보내지 않는다.
 

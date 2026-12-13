@@ -133,7 +133,7 @@ features/browse-search-results  useSuspenseInfiniteQuery → BookRow 목록
 | 첫 화면(SSR) | 검색어가 있는 URL 은 서버 컴포넌트(`app/page.tsx`)가 React Query 로 첫 페이지를 prefetch 하고, 결과 목록까지 SSR 한 HTML 을 보냅니다. 캐시는 `HydrationBoundary` 로 넘겨 hydrate 후 다시 요청하지 않습니다. 서버는 프록시를 거치지 않고 카카오로 바로 갑니다 |
 | 긴 목록      | `@tanstack/react-virtual` 로 화면 근처 줄만 DOM 에 둡니다. 수백 건을 이어 받아도 DOM 크기가 일정합니다                                                                                                                                                       |
 | 다음 페이지  | `IntersectionObserver` 로 목록 끝 200px 전에 미리 요청합니다(스크롤 이벤트마다 위치 계산 없음). 불러오는 중·마지막 페이지면 관찰을 끊어 중복 요청이 없습니다                                                                                                 |
-| 검색 전환    | `useDeferredValue` 로 새 결과가 올 때까지 이전 결과를 유지합니다. 검색마다 스켈레톤으로 깜빡이지 않습니다                                                                                                                                                    |
+| 검색 전환    | `useDeferredValue` 로 새 결과가 올 때까지 이전 결과를 유지합니다. 검색마다 스켈레톤으로 깜빡이지 않습니다 — e2e 로 확인                                                                                                                                      |
 | 캐시·재시도  | 같은 조건은 60초 동안 캐시에서 바로 그리고(뒤로 가기·재검색), 창 포커스 재요청은 끕니다. 재시도는 네트워크·시간 초과·5xx 만 1회입니다                                                                                                                        |
 | 이미지·폰트  | 표지는 `next/image` 로 표시 크기만큼만, 화면 밖은 lazy 로 받습니다. 표지가 없어도 같은 크기 칸으로 줄 높이가 흔들리지 않습니다. 폰트는 `next/font` 로 self-host(쓰는 굵기만)                                                                                 |
 

@@ -24,6 +24,32 @@ test('검색어를 입력하고 Enter 를 누르면 10권이 보이고, 끝까�
   await expect(page).toHaveURL(/page=3/)
 })
 
+test('검색어를 바꾸면 새 결과가 올 때까지 이전 결과를 그대로 보이고 스켈레톤으로 바뀌지 않는다', async ({
+  page,
+  kakaoRequests,
+}) => {
+  await page.goto('/')
+  await searchBooks(page, '하루키')
+  await expect(page.getByText('하루키 1', { exact: true })).toBeVisible()
+
+  // 새 검색 응답을 늦춰, 기다리는 동안 화면에 무엇이 남는지 본다
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/api/kakao/**', async (route) => {
+    await held
+    await route.continue()
+  })
+  await searchBooks(page, '카프카')
+  await expect.poll(() => kakaoRequests.at(-1)?.get('query')).toBe('카프카')
+
+  await expect(page.getByText('하루키 1', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('검색 결과 불러오는 중')).toHaveCount(0)
+
+  release()
+  await expect(page.getByText('카프카 1', { exact: true })).toBeVisible()
+  await expect(page.getByText('하루키 1', { exact: true })).toHaveCount(0)
+})
+
 test('구매하기는 책의 상세 페이지를 새 탭으로 연다', async ({ page, kakaoRequests }) => {
   await page.goto('/')
   await searchBooks(page, '하루키')

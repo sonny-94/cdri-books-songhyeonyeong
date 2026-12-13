@@ -35,18 +35,20 @@ export function BrowseSearchResults({ filter, renderAction, onLoadedPagesChange 
     )
   }
 
+  // Suspense 는 검색이 바뀌어도 그대로 두고, 에러 경계만 검색 조건마다 새로 만든다(실패 화면 초기화).
+  // Suspense 까지 새로 만들면 처음 보는 경계라 지연 렌더 중에도 스켈레톤이 바로 보여 이전 결과가 사라진다.
   return (
-    <SectionErrorBoundary
-      key={JSON.stringify(deferredFilter)}
-      title="검색 결과를 불러오지 못했습니다"
-    >
-      <Suspense fallback={<Skeleton label="검색 결과 불러오는 중" lines={5} />}>
+    <Suspense fallback={<Skeleton label="검색 결과 불러오는 중" lines={5} />}>
+      <SectionErrorBoundary
+        key={JSON.stringify(deferredFilter)}
+        title="검색 결과를 불러오지 못했습니다"
+      >
         <SearchResultList
           filter={deferredFilter}
           renderAction={renderAction}
           onLoadedPagesChange={onLoadedPagesChange}
         />
-      </Suspense>
-    </SectionErrorBoundary>
+      </SectionErrorBoundary>
+    </Suspense>
   )
 }
