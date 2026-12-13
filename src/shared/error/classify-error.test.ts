@@ -41,9 +41,13 @@ describe('classifyError', () => {
   })
 
   it('AppError 는 kind 를 그대로 쓴다', () => {
-    expect(classifyError(new AppError('x', { kind: 'business', code: '3001' }))).toMatchObject({
-      kind: 'business',
-      code: '3001',
+    expect(
+      classifyError(
+        new AppError('x', { kind: 'unauthorized', status: 401, code: 'AccessDeniedError' }),
+      ),
+    ).toMatchObject({
+      kind: 'unauthorized',
+      code: 'AccessDeniedError',
       logLevel: 'warn',
     })
   })

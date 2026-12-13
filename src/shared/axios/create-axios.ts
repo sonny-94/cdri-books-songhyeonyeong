@@ -4,7 +4,7 @@
  * - 브라우저: shared/axios/kakao-axios.ts — baseURL `/api/kakao`, 서버 프록시가 REST API 키를 붙인다.
  * - 서버: kakao-server-axios.ts — 카카오 주소로 직접, 서버 env 의 키를 헤더로 붙인다(첫 페이지 서버 렌더용).
  *
- * 카카오 응답은 봉투가 없다. 성공이면 바디가 그대로 data({ meta, documents })이고, 모양 검증은 repository 의 zod 가 한다.
+ * 카카오 응답은 { code, data } 같은 감싸는 형식이 없다. 성공이면 바디가 그대로 data({ meta, documents })이고, 모양 검증은 repository 의 zod 가 한다.
  * 실패 응답 { errorType, message } 는 응답 인터셉터가 AppError 로 바꾼다(code = errorType, kind = 상태 코드).
  * 응답이 없는 실패(시간 초과·연결 실패)는 AxiosError 그대로 던져 classifyError 가 timeout/network 로 분류한다.
  *

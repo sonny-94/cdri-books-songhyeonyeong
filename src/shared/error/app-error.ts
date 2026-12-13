@@ -1,6 +1,6 @@
 /**
  * 앱이 직접 만드는 에러 타입. 전송 실패(axios)·계약 위반(zod)은 원래 에러 그대로 두고,
- * 그 밖에 앱이 판단한 실패(업무 코드 거절 등)만 AppError 로 던진다.
+ * 카카오가 에러 바디({ errorType, message })로 답한 실패는 createAxios 의 응답 인터셉터가 AppError 로 바꾼다.
  * 받는 곳은 classifyError 로만 판단한다. 문자열 메시지를 정규식으로 뒤져 종류를 맞히지 않는다.
  */
 export type AppErrorKind =
@@ -10,15 +10,14 @@ export type AppErrorKind =
   | 'unauthorized' // 401 — 업스트림 인증 실패(카카오 REST API 키 오류)
   | 'forbidden' // 403
   | 'not_found' // 404
-  | 'business' // 2xx 인데 응답 봉투의 code 가 성공이 아님(업무 규칙 위반)
-  | 'contract' // 응답 모양이 계약(zod 스키마)과 다름 — 프론트·백엔드 불일치
+  | 'contract' // 응답 모양이 zod 스키마와 다름 — 카카오 응답이 문서와 달라짐
   | 'server' // 5xx
   | 'unknown'
 
 type AppErrorInit = {
   kind: AppErrorKind
   status?: number
-  /** 백엔드 업무 코드(ApiResponse.code) */
+  /** 카카오 에러 바디의 errorType(예: InvalidArgument) */
   code?: string
 }
 

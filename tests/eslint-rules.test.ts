@@ -224,7 +224,7 @@ export default function Page() { redirect('/wishlist') }`,
     expected: ['no-restricted-imports'],
   },
   {
-    name: 'axios 인스턴스를 createApiClient 밖에서 생성',
+    name: 'axios 인스턴스를 createAxios 밖에서 생성',
     file: 'src/shared/api/bad.ts',
     code: `import axios from 'axios'\nexport const api = axios.create({ baseURL: '/x' })`,
     expected: ['no-restricted-syntax'],

@@ -7,13 +7,13 @@ type ErrorClass = {
   kind: AppErrorKind
   /** HTTP 상태 코드(응답이 있었을 때) */
   status: number | undefined
-  /** 백엔드 업무 코드(ApiResponse.code) */
+  /** 카카오 에러 바디의 errorType(예: InvalidArgument) */
   code: string | undefined
   /** 같은 요청을 다시 보내면 나아질 가능성이 있는가 */
   retryable: boolean
   /** 사용자에게 보여 줄 문장 */
   message: string
-  /** 운영 로그 레벨. 사용자 쪽 문제(4xx·업무 거절)는 warn, 시스템 문제는 error */
+  /** 운영 로그 레벨. 사용자 쪽 문제(4xx)는 warn, 시스템 문제는 error */
   logLevel: 'warn' | 'error'
 }
 
@@ -24,22 +24,15 @@ const MESSAGES: Record<AppErrorKind, string> = {
   unauthorized: '검색 서비스 인증에 실패했습니다. 잠시 후 다시 시도해 주세요.',
   forbidden: '이 작업을 할 권한이 없습니다.',
   not_found: '요청한 항목을 찾을 수 없습니다.',
-  business: '요청을 처리할 수 없습니다.',
   contract: '일시적인 오류가 발생했습니다. 문제가 계속되면 문의해 주세요.',
   server: '서버에 문제가 생겼습니다. 잠시 뒤 다시 시도해 주세요.',
   unknown: '알 수 없는 오류가 발생했습니다.',
 }
 
 const RETRYABLE = new Set<AppErrorKind>(['network', 'timeout', 'server'])
-const USER_SIDE = new Set<AppErrorKind>([
-  'validation',
-  'unauthorized',
-  'forbidden',
-  'not_found',
-  'business',
-])
+const USER_SIDE = new Set<AppErrorKind>(['validation', 'unauthorized', 'forbidden', 'not_found'])
 
-/** status 코드를 kind 로. 봉투 어댑터와 axios 에러 분류가 같이 쓴다. */
+/** status 코드를 kind 로. 응답 인터셉터(createAxios)·프록시 로그·axios 에러 분류가 같이 쓴다. */
 export function kindFromStatus(status: number): AppErrorKind {
   if (status === 400 || status === 422) return 'validation'
   if (status === 401) return 'unauthorized'
@@ -57,8 +50,8 @@ function toKindStatusCode(error: unknown): Pick<ErrorClass, 'kind' | 'status' | 
   if (isAppError(error)) return { kind: error.kind, status: error.status, code: error.code }
   if (isAxiosError<unknown>(error)) {
     // 응답이 없으면 요청이 닿지 못한 것(시간 초과 또는 연결 실패).
-    // 응답이 있는 실패는 api 클라이언트가 업스트림 봉투 어댑터(toError)로 AppError 로 바꿔 던진다.
-    // 여기 오는 것은 클라이언트를 거치지 않은 axios 에러뿐이라 상태 코드로만 판단한다.
+    // 응답이 있는 실패는 createAxios 의 응답 인터셉터가 AppError 로 바꿔 던진다.
+    // 여기 오는 것은 인터셉터를 거치지 않은 axios 에러뿐이라 상태 코드로만 판단한다.
     if (!error.response) {
       const kind = TIMEOUT_CODES.has(error.code ?? '') ? 'timeout' : 'network'
       return { kind, status: undefined, code: undefined }
@@ -66,7 +59,7 @@ function toKindStatusCode(error: unknown): Pick<ErrorClass, 'kind' | 'status' | 
     const { status } = error.response
     return { kind: kindFromStatus(status), status, code: undefined }
   }
-  // 응답 모양이 계약(zod 스키마)과 다름 — 봉투 검사(api 인터셉터)와 repository 의 parse 둘 다
+  // 응답 모양이 zod 스키마와 다름 — repository 의 parse
   if (error instanceof ZodError) return { kind: 'contract', status: undefined, code: undefined }
   return { kind: 'unknown', status: undefined, code: undefined }
 }

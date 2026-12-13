@@ -1,7 +1,7 @@
 # pnpm 설정 — 이유는 docs/tooling.md "의존성 설치 정책" 참고.
 
 # lockfile 의 settings 에 기록되는 값은 여기서 고정한다. 개인 PC 의 전역 pnpm 설정에 따라 lockfile 이 달라지면
-# CI 의 `pnpm install --frozen-lockfile` 이 ERR_PNPM_LOCKFILE_CONFIG_MISMATCH 로 실패한다.
+# 다른 PC 의 `pnpm install --frozen-lockfile` 이 ERR_PNPM_LOCKFILE_CONFIG_MISMATCH 로 실패한다.
 # false: peer 의존성은 package.json 에 명시적으로 적는다(예: vitest 의 vite).
 autoInstallPeers: false
 
