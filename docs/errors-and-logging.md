@@ -2,7 +2,7 @@
 
 ## 1. 원칙
 
-- 던지는 쪽은 원래 에러를 그대로 던진다: 전송 실패는 `AxiosError`, 계약 위반은 `ZodError`. 앱이 판단한 실패(4xx/5xx 응답의 카카오 에러 바디 해석, 브라우저 인스턴스 `kakaoAxios` 의 서버 오용)는 `AppError` 를 만든다. 응답이 없는 실패(시간 초과·연결 실패)는 `AxiosError` 그대로 둔다.
+- 던지는 쪽은 원래 에러를 그대로 던진다: 전송 실패는 `AxiosError`, 계약 위반은 `ZodError`. 응답이 온 실패(4xx/5xx, 카카오 에러 바디 해석)는 `createAxios` 의 응답 인터셉터가 `AppError` 로 바꾼다. 응답이 없는 실패(시간 초과·연결 실패)는 `AxiosError` 그대로 둔다.
 - 받는 곳은 **`classifyError` 하나**로 판단한다(`isAxiosError`·`ZodError`·`AppError` → 같은 `kind`). `error.message` 를 정규식으로 뒤져 종류를 맞히지 않는다 — 메시지가 바뀌면 분기가 조용히 틀린다.
 - 사용자에게 보여 줄 문장, 재시도 여부, 로그 레벨은 모두 `classifyError` 결과에서 나온다. 화면마다 문구를 따로 만들지 않는다.
 
@@ -16,33 +16,36 @@
 | `unauthorized` | 401 (카카오 `AccessDeniedError` — 키 오류)            |           | warn      |
 | `forbidden`    | 403                                                   |           | warn      |
 | `not_found`    | 404 (프록시 허용 목록 밖 포함)                        |           | warn      |
-| `business`     | 업무 규칙 거절. 카카오 API 에는 없다(예약된 종류)     |           | warn      |
 | `contract`     | 응답 모양이 스키마와 다름, JSON 아님                  |           | error     |
 | `server`       | 5xx (프록시 502 포함)                                 |    ✅     | error     |
 | `unknown`      | 그 밖                                                 |           | error     |
 
 - 카카오 에러 바디(`{ errorType, message }`)의 `errorType` 은 `code` 로 싣고, kind 는 HTTP 상태 코드로 정한다(`shared/axios/create-axios.ts` 의 응답 에러 인터셉터, `kindFromStatus`). 브라우저·서버 인스턴스가 같은 변환을 쓴다.
 - `retryable` 인 실패만 TanStack Query 가 1회 재시도한다(`shared/query/query-client.ts`).
-- 4xx 성격은 사용자 쪽 문제라 warn, 시스템 문제는 error. 알림(알람)은 error 에만 건다.
+- 4xx 성격은 사용자 쪽 문제라 warn, 시스템 문제는 error.
 - 종류를 추가할 때는 `app-error.ts` 의 유니온, `classify-error.ts` 의 문구·집합, `classify-error.test.ts` 를 같이 고친다.
 
 ## 3. 어디서 잡나
 
 ```
-page.tsx → View(서버)          ← 첫 페이지 fetch 실패는 여기서 던진다 → app/error.tsx
- └ SectionErrorBoundary       ← 영역 하나의 실패 (useSuspenseInfiniteQuery 실패, 다음 페이지 실패 포함)
-     └ HydrationBoundary(서버 성공) 또는 *ClientOnly(서버 실패·브라우저 저장소) → Suspense
-         └ Widget
-app/error.tsx                 ← 영역 경계가 받지 못한 라우트 실패
-app/global-error.tsx          ← root layout 자체의 실패 (provider·CSS 없이 그린다, 로그 없음)
-app/not-found.tsx             ← 없는 경로
+app/page.tsx (서버)              ← 첫 페이지 fetchInfiniteQuery 실패는 여기서 던진다 → app/error.tsx
+ └ HydrationBoundary > BookSearchView
+     └ SectionErrorBoundary       ← 결과 영역 (view 가 둔다)
+         └ BrowseSearchResults
+             └ SectionErrorBoundary key=검색 조건 > Suspense(Skeleton) > SearchResultList
+                  ← useSuspenseInfiniteQuery 실패. 다음 페이지 실패는 경계로 가지 않고 목록 아래 "다시 시도"
+WishlistView
+ └ SectionErrorBoundary > BrowseWishlistClientOnly(ssr:false, loading 스켈레톤)
+app/error.tsx                    ← 영역 경계가 받지 못한 라우트 실패
+app/global-error.tsx             ← root layout 자체의 실패 (provider·CSS 없이 그린다, 로그 없음)
+app/not-found.tsx                ← 없는 경로
 ```
 
 - `SectionErrorBoundary` 는 Next 의 `catchError`(next/error)로 만든다. 직접 만든 React 에러 경계와 달리 `redirect()`·`notFound()` 같은 프레임워크 신호를 가로채지 않는다.
 - "다시 시도"는 `useQueryErrorResetBoundary().reset()` 으로 쿼리 에러를 지운 뒤 `retry()` 로 영역을 다시 그린다. reset 없이 retry 만 하면 캐시에 남은 에러가 그대로 다시 던져진다.
 - 검색 결과 영역의 경계는 `key` 에 검색 조건을 넣는다. 다른 검색어로 검색하면 이전 실패 화면이 남지 않는다.
 - 페이지 전체를 실패시키지 말고, 실패할 수 있는 데이터 영역마다 `SectionErrorBoundary` 를 둔다. 헤더·검색창은 결과 영역이 실패해도 그대로 쓸 수 있어야 한다.
-- **서버 첫 페이지 실패**: `BookSearchView` 의 `fetchInfiniteQuery` 가 던지고 `app/error.tsx` 가 받는다(로그도 거기서). 폴백 분기는 두지 않는다.
+- **서버 첫 페이지 실패**: `app/page.tsx` 의 `fetchInfiniteQuery` 가 던지고 `app/error.tsx` 가 받는다(로그도 거기서). 폴백 분기는 두지 않는다.
 - 경계는 실패를 `logError` 로 한 번 남긴다(`section failed`, `route failed`). 운영 환경에서 서버 컴포넌트 에러는 메시지가 가려지고 `digest` 만 오므로 digest 를 같이 남긴다.
 
 ## 4. 401 과 화면 처리
@@ -78,6 +81,6 @@ logError(log, 'section failed', error, { title }) // kind/status/code 만 뽑아
 
 - 허용 경로(`ALLOWED_PATHS`)에 없는 경로 → 카카오를 부르지 않고 `404 {message}`
 - 카카오에 닿지 못함 → `502 {message}`, 시간 초과(`KAKAO_API_TIMEOUT_MS`) → `504 {message}`
-- 카카오 응답은 상태 코드와 바디를 그대로 전달한다(에러 바디 해석은 브라우저의 `kakaoAxios` 응답 인터셉터가 한다). 그래서 이 파일만 axios 인스턴스가 아니라 `fetch` 를 쓴다. 카카오 5xx 는 error 로그를 남긴다.
+- 카카오 응답은 상태 코드와 바디를 그대로 전달한다(에러 바디 해석은 브라우저의 `kakaoAxios` 응답 인터셉터가 한다). 그래서 이 파일만 axios 인스턴스가 아니라 `fetch` 를 쓴다. 카카오 5xx 는 `kakao 5xx`, 닿지 못한 실패는 `kakao unreachable` 로그를 남긴다(scope `app.kakao-proxy`).
 - 시간 초과는 fetch 의 `TimeoutError` 로 구분한다(이 파일 안에서만).
 - 카카오 주소·원인 메시지·키는 응답에 싣지 않는다. 로그에만 분류와 경로를 남긴다.

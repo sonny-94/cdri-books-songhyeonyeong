@@ -25,7 +25,7 @@ cp .env.example .env  # KAKAO_REST_API_KEY 에 카카오 REST API 키를 넣는�
 pnpm dev              # http://localhost:3000
 pnpm verify           # typecheck → lint(eslint + 구조 검사 + 우회 표식) → vitest → knip. 완료 기준
 pnpm test             # vitest 만
-pnpm e2e              # Playwright(build + start 후 실행). 처음 한 번: pnpm exec playwright install chromium-headless-shell
+pnpm e2e              # Playwright(가짜 카카오 서버 e2e/fake-kakao.mjs + build + start, 실제 키 불필요). 처음 한 번: pnpm exec playwright install chromium-headless-shell
 pnpm build
 pnpm format           # prettier --write .
 ```
@@ -43,7 +43,7 @@ app → views → widgets → features → entities → shared
 | 레이어                  | 두는 것                                                                                                                                                                                                     | 두지 않는 것                 |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
 | `app/`                  | 라우팅 파일(page, layout, error, not-found, route.ts…)만. **서버 쪽 조립**: page 가 URL 을 읽어 첫 데이터를 prefetch 하고 `HydrationBoundary` 안에 view 하나를 그린다. layout 은 헤더(`AppHeader`)를 그린다 | 화면 로직                    |
-| `views/<screen>/`       | 화면 하나. **클라이언트 조립**(`'use client'`). 제목을 그리고 features 를 영역에 배치한다. feature 끼리 이어 줄 것(찜 버튼, 페이지 수 기록)은 slot·콜백 props 로 넘긴다(`book-search`, `wishlist`)          | `server` import              |
+| `views/<screen>/`       | 화면 하나. **클라이언트 조립**(`'use client'`). 제목을 그리고 features 를 영역에 배치한다. feature 끼리 이어 줄 것(찜 버튼, 페이지 수 기록)은 slot·콜백 props 로 넘긴다(`book-search`, `wishlist`)          | `kakao-server-axios` import  |
 | `widgets/<name>/`       | 여러 화면에서 그대로 쓰는 큰 독립 블록(헤더 같은). 지금은 `app-header` 하나                                                                                                                                 | 다른 widget import           |
 | `features/<verb-noun>/` | 사용자 행동 하나. `ui/ hooks/ model/` + 루트 container `<Name>.tsx`(`search-books`, `browse-search-results`, `browse-wishlist`, `toggle-wishlist`)                                                          | 다른 feature import          |
 | `entities/<domain>/`    | 도메인 데이터. `model/ api/ repository/ queries/ ui/`(`book`)                                                                                                                                               | 상호작용, 다른 entity import |
@@ -76,7 +76,7 @@ features/browse-search-results               useSuspenseInfiniteQuery(bookQuerie
 - **카카오 인스턴스는 둘이다.** 브라우저는 `kakaoAxios`(프록시 경유, 기본값), 서버는 `getServerKakaoApi()`(`src/shared/axios/kakao-server-axios.ts`) 를 `bookQueries.search(filter, http)` 에 넘긴다. `kakaoAxios` 는 상대 경로라 브라우저 전용이다. 이유: 같은 api·repository·queries·쿼리 키를 양쪽이 그대로 쓴다.
 - **서버 첫 페이지 실패는 던진다.** `app/page.tsx` 는 `fetchInfiniteQuery` 로 받고, 실패하면 그대로 던져 `app/error.tsx` 가 보여 준다(따로 폴백 분기를 두지 않는다). 찜 목록은 브라우저 저장소에만 있어 `BrowseWishlistClientOnly` 로 브라우저에서 처음 그린다. `useIsClient`·`useCanRender*` 같은 렌더 게이트로 흉내 내지 않는다(lint).
 - **서버에서 자기 자신의 `/api` 를 HTTP 로 부르지 않는다.** 요청 헤더(`x-forwarded-*`)로 주소를 만들면 SSRF 가 된다(lint).
-- axios 는 `shared/axios`·`shared/error` 밖에서 import 하지 않는다. 인스턴스(`shared/axios/*-axios`)는 `entities/*/api` 에서만 import 한다(lint). `createAxios`·`Api` 타입은 다른 곳(`shared/axios/kakao-server-axios.ts`, repository·queries 의 `http` 인자)에서도 쓴다. `fetch` 는 `src/app/api/kakao/[...path]/route.ts` 에서만(lint).
+- axios 는 `shared/axios`·`shared/error` 밖에서 import 하지 않는다. 브라우저 인스턴스(`shared/axios/kakao-axios.ts`)는 `entities/*/api` 에서만, 서버 인스턴스(`kakao-server-axios`)는 app 에서만 import 한다(lint). `createAxios`·`Api` 타입은 다른 곳(`shared/axios/kakao-server-axios.ts`, repository·queries 의 `http` 인자)에서도 쓴다. `fetch` 는 `src/app/api/kakao/[...path]/route.ts` 에서만(lint).
 - 인터셉터는 분류만 한다. 토스트는 없다. 실패는 `SectionErrorBoundary` 가 화면에 보이고, 로그는 `shared/log` 로 남긴다.
 - 카카오 성공 바디는 그대로 통과하고, 에러 바디(`{ errorType, message }`)만 응답 인터셉터가 `AppError`(code = `errorType`, kind = 상태 코드)로 바꾼다. 봉투 어댑터는 없다. repository 는 요청과 응답을 **zod 로 검증**한다. 화면은 검증된 타입만 받는다.
 - 쿼리 키 뿌리는 entity 의 `xKeys`(`bookKeys`)에만 둔다.
@@ -101,14 +101,14 @@ features/browse-search-results               useSuspenseInfiniteQuery(bookQuerie
 - named export 만(Next 특수 파일만 default). `any`·`@ts-ignore` 금지. `import type`. 처리하지 않은 promise 금지. union switch 는 빠짐없이.
 - **이름**: 함수는 동사 + 대상 + 실패 동작(`getKakaoServerConfig`, `getServerKakaoApi`, `toggleWishlist`, `createStorageStore`). `load`·`handle`·`process`·`make` 같은 모호한 동사와 `Data`·`Info`·`Util` 접미사는 lint 가 막는다. 표: docs/conventions.md §5.
 - 스타일은 Tailwind 4 + `src/styles/`(theme.css 의 토큰, component.css 의 `typo-*` 클래스). 변형은 cva, 클래스 합치기는 `shared/lib/cn.ts` 의 `cn`.
-- 드롭다운·팝업·펼침처럼 키보드·포커스·바깥 클릭을 다뤄야 하는 UI 는 직접 짜지 않고 Radix(Select, Popover, Collapsible, Slot)를 `shared/ui` 에서 감싸 쓴다. 이유: 접근성 동작을 다시 구현하면 빠뜨리기 쉽다. 예외: 최근 검색어는 Radix 에 combobox 가 없어 WAI-ARIA combobox 패턴(`aria-activedescendant`, ↑↓·Enter·Esc)으로 `SearchBar` 에 직접 둔다.
+- 드롭다운·팝업·펼침처럼 키보드·포커스·바깥 클릭을 다뤄야 하는 UI 는 직접 짜지 않고 Radix 를 쓴다 — Select·Popover·Slot 은 `shared/ui`(`Select`, `Popover`, `Button`)에서 감싸 쓰고, 펼침(Collapsible)은 `BookRow` 가 직접 쓴다. 이유: 접근성 동작을 다시 구현하면 빠뜨리기 쉽다. 예외: 최근 검색어는 Radix 에 combobox 가 없어 WAI-ARIA combobox 패턴(`aria-activedescendant`, ↑↓·Enter·Esc)으로 `SearchBar` 에 직접 둔다.
 - 접근성은 jsx-a11y recommended. import 순서는 simple-import-sort(`eslint --fix`).
 
 ## 정석대로 개발한다 (docs/rules.md)
 
 1. **근본 원인을 고친다.** 증상이 난 곳에 조건문을 덧대지 않는다. 고치기 전에 같은 함수를 부르는 곳을 모두 찾고, 공통 지점에서 한 번 고친다.
 2. **프레임워크 내부 동작에 기대지 않는다.** `next/dist/*`, `window.next`, `history.state` 조작, 비공개 필드 금지. 공개 API 로 안 되면 먼저 프레임워크 문서(`node_modules/next/dist/docs/`)를 읽는다.
-3. **죽은 코드·중복을 남기지 않는다.** 안 쓰는 export·파일·의존성은 knip 이 실패시킨다. 같은 판단(검색 조건 정규화, 찜 여부)은 한 곳에서만 한다. `next/navigation` 의 `redirect` 는 page·view 에서 import 하지 않는다(lint) — 필요해지면 `src/proxy.ts` 한 곳에 둔다.
+3. **죽은 코드·중복을 남기지 않는다.** 안 쓰는 export·파일·의존성은 knip 이 실패시킨다. 같은 판단(검색 조건 정규화, 찜 여부)은 한 곳에서만 한다. `next/navigation` 의 `redirect`·`permanentRedirect` 는 레이어 폴더(app·views·…·shared) 어디서도 import 하지 않는다(lint) — 필요해지면 `src/proxy.ts` 한 곳에 둔다.
 4. **우회가 정말 불가피하면** 이슈를 만들고, 우회 코드 바로 위에 이유와 링크를 적는다:
    ```ts
    // WORKAROUND(https://github.com/org/repo/issues/123): 라이브러리 X 의 타입 정의 오류. 1.2 릴리스 후 제거

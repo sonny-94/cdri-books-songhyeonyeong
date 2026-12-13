@@ -31,17 +31,16 @@ src/
   styles/                               Tailwind 4 토큰·기본·컴포넌트 클래스 (§3)
 ```
 
-| from \ to | views  | widgets | features | entities | shared | server |
-| --------- | :----: | :-----: | :------: | :------: | :----: | :----: |
-| app       |   ✅   |   ✅    |    ✅    |    ✅    |   ✅   |   ✅   |
-| views     | 자기만 |   ✅    |    ✅    |    ✅    |   ✅   |   ❌   |
-| widgets   |   ❌   | 자기만  |    ✅    |    ✅    |   ✅   |   ❌   |
-| features  |   ❌   |   ❌    |  자기만  |    ✅    |   ✅   |   ❌   |
-| entities  |   ❌   |   ❌    |    ❌    |  자기만  |   ✅   |   ❌   |
-| shared    |   ❌   |   ❌    |    ❌    |    ❌    |   ✅   |   ❌   |
-| server    |   ❌   |   ❌    |    ❌    |    ❌    |   ✅   |   ✅   |
+| from \ to | views  | widgets | features | entities | shared |
+| --------- | :----: | :-----: | :------: | :------: | :----: |
+| app       |   ✅   |   ✅    |    ✅    |    ✅    |   ✅   |
+| views     | 자기만 |   ✅    |    ✅    |    ✅    |   ✅   |
+| widgets   |   ❌   | 자기만  |    ✅    |    ✅    |   ✅   |
+| features  |   ❌   |   ❌    |  자기만  |    ✅    |   ✅   |
+| entities  |   ❌   |   ❌    |    ❌    |  자기만  |   ✅   |
+| shared    |   ❌   |   ❌    |    ❌    |    ❌    |   ✅   |
 
-서버 쪽 조립은 `app/page.tsx` 한 곳이다 — URL 을 `parseBookSearchParams`·`toBookSearchFilter`(features/search-books)로 읽고 `bookQueries.search(filter, getServerKakaoApi())` 로 첫 페이지를 받아 `HydrationBoundary` 안에 view 를 그린다(docs/data-flow.md §5). 그래서 `server` 를 import 하는 레이어는 app 뿐이다. 서버에서 쓰면 안 되는 것은 브라우저 인스턴스 `kakaoAxios`(상대 경로) 하나다 — 서버 코드는 `getServerKakaoApi()` 를 넘긴다. `server/` 는 레이어 규칙대로 shared 만 import 한다(`shared/axios/kakao-server-axios.ts` 는 `shared/axios/create-axios` 의 `createAxios`·`Api`).
+예외 하나: 서버 카카오 인스턴스 `shared/axios/kakao-server-axios.ts` 는 shared 에 있지만 **app 만** import 한다(lint). 서버 쪽 조립은 `app/page.tsx` 한 곳이다 — URL 을 `parseBookSearchParams`·`toBookSearchFilter`(features/search-books)로 읽고 `bookQueries.search(filter, getServerKakaoApi())` 로 첫 페이지를 받아 `HydrationBoundary` 안에 view 를 그린다(docs/data-flow.md §5). 나머지 사용처는 프록시 `app/api/kakao/[...path]/route.ts`(`getKakaoServerConfig`)다. 서버에서 쓰면 안 되는 것은 브라우저 인스턴스 `kakaoAxios`(상대 경로) 하나다 — 서버 코드는 `getServerKakaoApi()` 를 넘긴다.
 
 **왜 이렇게 나누나**
 
@@ -50,7 +49,7 @@ src/
   둘 다 필요한 것은 아래 레이어로 내리거나, 위 레이어에서 조합한다. 예: `BookSearchView` 가 `search-books` 의 검색 조건(`filter`)을 `browse-search-results` 에 넘기고, `toggle-wishlist` 의 찜 버튼을 slot(`renderAction={(book) => <WishlistToggle book={book} />}`)으로, 페이지 수 기록을 콜백(`onLoadedPagesChange`)으로 끼운다.
 - view 는 클라이언트 컴포넌트로 features 를 조립하는 자리다. 서버 일(URL 읽기·첫 페이지 prefetch)은 `app/page.tsx` 가 한다 — view 를 서버 컴포넌트로 두면 feature 끼리 잇는 slot·콜백(함수 props)을 넘길 수 없다.
 - widgets 는 FSD 공식 정의대로 여러 화면에서 그대로 쓰는 큰 독립 블록만 둔다(헤더 `AppHeader`). 모든 화면에 같은 헤더는 `app/layout.tsx` 에 한 번 둔다. 한 화면에서만 쓰는 영역은 feature 로 두고 view 가 조립한다.
-- 서버 전용 코드는 따로 레이어를 두지 않는다. 브라우저 인스턴스와 다른 것이 주소·키 헤더뿐이라 서버 카카오 인스턴스·env 검증을 `shared/axios/kakao-server-axios.ts` 한 파일에 둔다. 이 파일은 `import 'server-only'` 로 시작해 클라이언트 컴포넌트가 import 하면 빌드가 실패하고, lint 가 app(page·route) 밖에서의 import 를 막는다.
+- 서버 전용 코드는 따로 레이어를 두지 않는다. 브라우저 인스턴스와 다른 것이 주소·키 헤더뿐이라 서버 카카오 인스턴스·env 검증을 `shared/axios/kakao-server-axios.ts` 한 파일에 둔다. 이 파일은 `import 'server-only'` 로 시작해 클라이언트 컴포넌트가 import 하면 빌드가 실패하고, lint 가 app 밖에서의 import 를 막는다.
 
 ## 2. 슬라이스 안 구조
 
@@ -72,7 +71,7 @@ src/
 
 | 폴더               | 내용                                                                                                                                                                                                                                                                                |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `shared/axios`     | `create-axios.ts`(axios.create 는 여기만, 카카오 에러 바디 → `AppError`), `kakao-axios.ts`(브라우저 인스턴스, baseURL `/api/kakao`, 브라우저 전용)                                                                                                                                  |
+| `shared/axios`     | `create-axios.ts`(axios.create 는 여기만, 카카오 에러 바디 → `AppError`), `kakao-axios.ts`(브라우저 인스턴스, baseURL `/api/kakao`, 브라우저 전용), `kakao-server-axios.ts`(`server-only`. env 검증·`getKakaoServerConfig`·`getServerKakaoApi`, app 만 import)                      |
 | `shared/error`     | `AppError`, `classifyError`, `kindFromStatus`                                                                                                                                                                                                                                       |
 | `shared/log`       | 로거(이 앱의 유일한 console 사용처)                                                                                                                                                                                                                                                 |
 | `shared/query`     | `getQueryClient`(기본값, 재시도 정책)                                                                                                                                                                                                                                               |
@@ -87,19 +86,19 @@ shared 는 도메인 단어(book, wishlist…)를 모른다. 도메인이 들어
 
 ## 4. 강제 방법
 
-| 검사                                                      | 도구                                                                                                    | 위치                                      |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| 레이어 방향, 같은 레이어 슬라이스 금지, barrel 강제       | `no-restricted-imports` (슬라이스 폴더를 읽어 자동 생성)                                                | `eslint.config.mjs`                       |
-| axios·인스턴스 import 위치, `useQuery`·`useInfiniteQuery` | `no-restricted-imports` (`shared/axios/*-axios` 는 `entities/*/api` 에서만, `create-axios` 는 어디서나) | `eslint.config.mjs`                       |
-| 상대 경로로 슬라이스 밖 탈출                              | `local/no-relative-outside-boundary`                                                                    | `eslint/local-plugin.mjs`                 |
-| `'use client'` 파일의 서버 모듈 import                    | `local/no-server-import-in-client`                                                                      | 〃                                        |
-| `kakao-server-axios` 의 `server-only` 누락                | `local/require-server-only`                                                                             | 〃                                        |
-| 파일 이름 = 컴포넌트 이름                                 | `local/component-matches-file-name`                                                                     | 〃                                        |
-| default export, `'use server'`, 서버/브라우저 분기        | `no-restricted-syntax`                                                                                  | `eslint.config.mjs`                       |
-| `ui/` 의 조회·mutation 훅, entity queries·api·repository  | `no-restricted-syntax` (블록 `pure-ui`)                                                                 | `eslint.config.mjs`                       |
-| 폴더·파일 위치와 이름                                     | 스크립트                                                                                                | `scripts/check-structure.mjs`             |
-| 컴포넌트·파일 이름·TS·import 정렬                         | eslint(react, react-refresh, check-file, jsx-a11y, simple-import-sort, typescript-eslint)               | `eslint.config.mjs` — docs/conventions.md |
-| 규칙이 실제로 막는지                                      | vitest                                                                                                  | `tests/eslint-rules.test.ts`              |
+| 검사                                                                  | 도구                                                                                                                               | 위치                                      |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| 레이어 방향, 같은 레이어 슬라이스 금지, barrel 강제                   | `no-restricted-imports` (슬라이스 폴더를 읽어 자동 생성)                                                                           | `eslint.config.mjs`                       |
+| axios·인스턴스 import 위치, `useQuery`·`useInfiniteQuery`, `redirect` | `no-restricted-imports` (`kakao-axios` 는 `entities/*/api` 에서만, `kakao-server-axios` 는 app 에서만, `create-axios` 는 어디서나) | `eslint.config.mjs`                       |
+| 상대 경로로 슬라이스 밖 탈출                                          | `local/no-relative-outside-boundary`                                                                                               | `eslint/local-plugin.mjs`                 |
+| `'use client'` 파일의 서버 모듈 import                                | `local/no-server-import-in-client`                                                                                                 | 〃                                        |
+| `kakao-server-axios` 의 `server-only` 누락                            | `local/require-server-only`                                                                                                        | 〃                                        |
+| 파일 이름 = 컴포넌트 이름                                             | `local/component-matches-file-name`                                                                                                | 〃                                        |
+| default export, `'use server'`, 서버/브라우저 분기                    | `no-restricted-syntax`                                                                                                             | `eslint.config.mjs`                       |
+| `ui/` 의 조회·mutation 훅, entity queries·api·repository              | `no-restricted-syntax` (블록 `pure-ui`)                                                                                            | `eslint.config.mjs`                       |
+| 폴더·파일 위치와 이름                                                 | 스크립트                                                                                                                           | `scripts/check-structure.mjs`             |
+| 컴포넌트·파일 이름·TS·import 정렬                                     | eslint(react, react-refresh, check-file, jsx-a11y, simple-import-sort, typescript-eslint)                                          | `eslint.config.mjs` — docs/conventions.md |
+| 규칙이 실제로 막는지                                                  | vitest                                                                                                                             | `tests/eslint-rules.test.ts`              |
 
 **규칙이 조용히 풀리는 것 막기.** ESLint flat config 는 같은 규칙을 뒤 블록이 덮어쓴다. 블록을 하나 추가해 `no-restricted-imports` 를 걸면 앞 블록의 레이어 금지가 사라진다.
 그래서 `eslint.config.mjs` 는 파일 묶음마다 "그 파일에 걸릴 전체 목록"을 함수로 계산해 넣고, `tests/eslint-rules.test.ts` 가 금지해야 할 코드를 실제로 lint 해서 확인한다.

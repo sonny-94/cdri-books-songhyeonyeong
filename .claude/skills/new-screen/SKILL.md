@@ -21,9 +21,10 @@ description: 새 화면(라우트)을 추가한다. "X 페이지 만들어줘", 
    - 영역마다 `<SectionErrorBoundary title="…">` > feature container(또는 `<NameClientOnly />`). feature 끼리 이어 줄 것은 여기서 넘긴다(`renderAction={(book) => <WishlistToggle book={book} />}`, `onLoadedPagesChange={setLoadedPages}`).
    - `src/views/<screen>/index.ts` 로 공개.
 4. **page** `src/app/<route>/page.tsx` — 서버 쪽 조립.
-   - 카카오 데이터가 필요하면 async 로: feature 의 loader(`parseBookSearchParams`, 클라이언트와 같은 parser)·`toBookSearchFilter` 로 조건을 만든다 → `getQueryClient()` → `await queryClient.fetchInfiniteQuery(xQueries.y(filter, getServerKakaoApi()))`(실패하면 던져 `app/error.tsx`) → `<HydrationBoundary state={dehydrate(queryClient)}><ScreenView /></HydrationBoundary>`(`app/page.tsx` 참고).
+   - 카카오 데이터가 필요하면 async 로: feature 의 loader(`parseBookSearchParams`, 클라이언트와 같은 parser)·`toBookSearchFilter` 로 조건을 만든다 → `getQueryClient()` → `await queryClient.fetchInfiniteQuery({ ...xQueries.y(filter, getServerKakaoApi()), pages: params.page ?? 1 })`(이어 받은 페이지 수만큼, 실패하면 던져 `app/error.tsx`). `getServerKakaoApi` 는 app 에서만 import 한다(lint) → `<HydrationBoundary state={dehydrate(queryClient)}><ScreenView /></HydrationBoundary>`(`app/page.tsx` 참고).
    - 데이터가 없으면 동기 함수로 view 하나만(`app/wishlist/page.tsx`). 제목은 `export const metadata`.
    - 정적 렌더 화면에서 nuqs·`useSearchParams` 를 읽는 클라이언트 영역을 두면 `<Suspense fallback={…}>` 로 감싼다. `searchParams` 를 읽는 page 는 동적 렌더라 필요 없다.
-   - 헤더 내비게이션이 필요하면 `widgets/app-header` 에 링크 추가.
-5. **e2e** `e2e/` 에 화면 진입 + 콘솔 에러 없음 + 빈 상태 + (URL 상태가 있으면) 새로고침·뒤로 가기 시나리오. 카카오 응답은 가짜 카카오 서버(`e2e/fake-kakao.mjs`)가 준다 — 서버 렌더와 프록시가 둘 다 부르므로 `?q` 로 바로 열어도 된다(docs/testing.md §3).
-6. `pnpm verify && pnpm e2e`.
+   - 헤더 내비게이션이 필요하면 `widgets/app-header/AppHeader.tsx` 의 `NAV` 에 링크 추가.
+5. **e2e** `e2e/<screen>.spec.ts` 에 `./fixtures` 의 `test`(콘솔 에러가 나면 실패)로 화면 진입 + 콘솔 에러 없음 + 빈 상태 + (URL 상태가 있으면) 새로고침·뒤로 가기 시나리오. 카카오 응답은 가짜 카카오 서버(`e2e/fake-kakao.mjs`)가 준다 — 서버 렌더와 프록시가 둘 다 부르므로 `?q` 로 바로 열어도 된다(docs/testing.md §3).
+6. `context/features/` 에 기능 문서, 라우트가 늘면 `context/product.md` 의 화면 표도 고친다.
+7. `pnpm verify && pnpm e2e`.

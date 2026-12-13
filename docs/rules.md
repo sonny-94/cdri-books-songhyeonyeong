@@ -74,7 +74,7 @@ Claude Code 가 턴을 끝낼 때 Stop 훅 `.claude/hooks/review-gate.mjs` 가 �
 
 - 같은 diff 는 다시 검토하지 않는다. FAIL 뒤 아무것도 고치지 않고 다시 끝내려 하면 막지 않는다 — 리뷰어와 의견이 다르면 고치지 말고 이유를 사용자에게 보고한다.
 - `claude` CLI 로 리뷰한다(로그인 필요: `claude auth login`). CLI 가 없거나 실패하면 막지 않고 경고를 남긴다. `REVIEW_GATE=off` 로 끄고, `REVIEW_GATE_MODEL` 로 모델을 바꾼다.
-- 사람이 커밋할 때는 PR 리뷰가 같은 체크리스트(§3)를 쓴다.
+- 사람이 커밋할 때는 같은 체크리스트(§3)로 직접 본다. CI 는 없고, 기계 검사는 lefthook(pre-commit, pre-push 의 `pnpm verify`)이 맡는다.
 
 표식 검사는 `scripts/check-workarounds.mjs`(`pnpm lint` 에 포함). 표식이 있으면 `grep -rn "WORKAROUND(" src` 로 모두 찾아 이슈가 닫혔는지 주기적으로 확인하고 걷어낸다.
 
@@ -93,7 +93,7 @@ Claude Code 가 턴을 끝낼 때 Stop 훅 `.claude/hooks/review-gate.mjs` 가 �
 | SSR 중 서버가 그릴 수 없는 영역(브라우저 저장소, 서버 prefetch 실패)을 `useIsClient`/`useCanRenderQuery` 게이트로 덮음 | 서버·클라이언트 렌더가 어긋나고, 왜 서버에서 못 그리는지가 코드에 안 남는다 | 그 영역을 `next/dynamic` `ssr:false` 의 `*ClientOnly.tsx` 로 분리                              | `no-restricted-syntax`(게이트 hook 선언·호출)                                                                                                              |
 | `proxy.ts` 와 `page.tsx` 에 같은 redirect                                                                              | page 쪽은 영원히 실행 안 되는 죽은 코드, 둘이 어긋나면 버그                 | redirect 는 proxy 한 곳                                                                        | 레이어 코드의 `redirect` import 금지, knip                                                                                                                 |
 
-각 사례는 `tests/eslint-rules.test.ts` 에 "[리뷰 N]" 케이스로 들어 있다. 규칙이 풀리면 테스트가 실패한다.
+각 사례는 `tests/eslint-rules.test.ts` 의 `MUST_FAIL` 케이스로 들어 있다("서버가 요청 헤더로 자기 /api 주소를 만들어 호출", "hydration 불일치를 history 상태 조작으로 덮음", "클라이언트 전용 렌더 게이트…", "page 에서 redirect import…"). 규칙이 풀리면 테스트가 실패한다.
 
 ## 3. 리뷰 체크리스트 (lint 가 못 보는 것)
 

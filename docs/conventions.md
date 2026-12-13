@@ -68,15 +68,15 @@ lint 가 막는 것은 아래 표의 금지 항목이고(`no-restricted-syntax`,
 | `use`                           | React 훅. 뒤에 행동이나 대상                                                   | `useBookSearch`, `useSearchHistory`      |
 | 행동 동사                       | 상태를 바꾼다·전달한다                                                         | `toggleWishlist`, `wishlistStore.set`    |
 
-- **실패 동작은 이름에 적는다**: 없으면 404 → `…OrNotFound`, 던진다 → `…OrThrow`, null → `…OrNull`. 예: `getBookOrNotFound`(없으면 `notFound()`). 기본(접미사 없음)은 "실패하면 에러를 던진다".
-- **금지 동사(lint)**: `load`, `handle`, `process`, `manage`, `do`, `perform`, `execute`, `run`, `make`. 실제로 하는 일(가져오기? 파싱? 전달?)로 바꾼다. 예: `loadSearchParams` → `parseSearchParams`, 검색 기록의 `handleAdd` → `addSearchHistory`.
+- **실패 동작은 이름에 적는다**: 없으면 404 → `…OrNotFound`, 던진다 → `…OrThrow`, null → `…OrNull`. 기본(접미사 없음)은 "실패하면 에러를 던진다"(`getKakaoServerConfig` 는 env 가 틀리면 던진다). 지금 코드에는 접미사가 붙은 함수가 없다.
+- **금지 동사(lint)**: `load`, `handle`, `process`, `manage`, `do`, `perform`, `execute`, `run`, `make`. 실제로 하는 일(가져오기? 파싱? 전달?)로 바꾼다. 예: `loadSearchParams` → `parseBookSearchParams`, 검색 기록의 `handleAdd` → `addSearchHistory`.
 - 함수 이름에 명사만 쓰지 않는다: `kakaoConfig()` → `getKakaoServerConfig()`, `searchHistory()` → `addSearchHistory()`.
 - 같은 일에는 같은 동사를 쓴다. 저장소 안에서 `create` 와 `make` 를 섞지 않는다.
 
 ### 값·타입
 
 - 무엇인지 말하는 명사: `book`, `searchParams`, `errorFields`. **금지 접미사(lint)**: `Data`, `Info`, `Helper(s)`, `Util(s)`, `Manager`, `Stuff`, `Temp`, `Tmp`.
-- 지역 이름이 프레임워크 API 와 겹치지 않게 한다: 프록시의 404 응답은 `notFound` 가 아니라 `notFoundResponse`(Next 의 `notFound()` 와 헷갈린다).
+- 지역 이름이 프레임워크 API 와 겹치지 않게 한다: 예를 들어 404 응답을 담는 변수를 `notFound` 로 지으면 Next 의 `notFound()` 와 헷갈린다(`notFoundResponse`).
 - 축약하지 않는다(`res`, `cfg`, `btn`, `msg`). 업계 표준(`id`, `url`, `api`, `env`)만 허용.
 - 상수는 `UPPER_SNAKE_CASE`, zod 스키마는 `xSchema`, 쿼리 키 팩토리는 `xKeys`, queryOptions 팩토리는 `xQueries`, api 는 `xApi`, repository 는 `xRepository`.
 

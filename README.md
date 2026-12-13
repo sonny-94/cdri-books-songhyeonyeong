@@ -32,9 +32,17 @@ pnpm dev               # http://localhost:3000
 `.env` 는 `.gitignore` 에 포함되어 저장소에 올라가지 않습니다.
 
 ```bash
-pnpm verify   # 타입 검사 → lint(eslint·구조 검사) → 단위 테스트 → 미사용 코드 검사(knip)
-pnpm build && pnpm start
+pnpm build && pnpm start   # 운영 빌드로 실행
+pnpm verify                # 타입 검사 → lint(eslint·구조 검사) → 단위 테스트 → 미사용 코드 검사(knip)
+pnpm e2e                   # 브라우저 테스트(운영 빌드 + 가짜 카카오 서버, 실제 키 불필요)
+                           # 처음 한 번: pnpm exec playwright install chromium-headless-shell
 ```
+
+| 테스트                      | 확인하는 것                                                                                                                                             |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 단위(`src/**/*.test.ts`)    | 응답 변환(할인가·id), 찜 토글, 검색 기록 규칙(최대 8개·중복), 에러 분류, localStorage 저장소                                                            |
+| 프록시(`tests/kakao-proxy`) | 키 헤더 추가, 허용 경로 밖 404, 시간 초과 504·연결 실패 502                                                                                             |
+| e2e(`e2e/`)                 | 검색·무한 스크롤·구매하기 새 탭·상세 검색, 찜 → 찜 목록·새로고침 유지, 탭 이동 후 검색 유지, 검색 기록 8개, 새로고침 위치, 다음 페이지 실패 → 다시 시도 |
 
 ## 폴더 구조 및 주요 코드 설명
 
@@ -80,18 +88,18 @@ features/browse-search-results  useSuspenseInfiniteQuery → BookRow 목록
 
 ### 주요 파일
 
-| 파일                                                 | 역할                                                               |
-| ---------------------------------------------------- | ------------------------------------------------------------------ |
-| `src/features/search-books/model/search-params.ts`   | URL 검색 조건(nuqs parser). 빈 검색어·잘못된 target 정규화         |
-| `src/features/search-books/hooks/use-book-search.ts` | 전체 검색/상세 검색 정책(서로 초기화)                              |
-| `src/features/search-books/model/search-history.ts`  | 검색 기록 규칙(최대 8개, 중복 없이 최근 순) — 순수 함수 + 테스트   |
-| `src/shared/lib/storage-store.ts`                    | localStorage 저장소. zod 로 검증하고 깨진 값은 버림, 탭 간 동기화  |
-| `src/entities/book/model/wishlist.ts`                | 찜 목록(찜한 시점 스냅샷 저장)                                     |
-| `src/entities/book/ui/BookRow/BookRow.tsx`           | 결과 한 줄과 상세보기 펼침(원가·할인가, 구매하기)                  |
-| `src/shared/ui/InfiniteScrollTrigger`                | IntersectionObserver 로 목록 끝에서 다음 페이지 요청               |
-| `src/shared/ui/VirtualList`                          | 창 스크롤 가상 목록, 새로고침 때 보던 줄로 복원                    |
-| `src/app/api/kakao/[...path]/route.ts`, `env.ts`     | 프록시 전달·허용 경로·환경 변수 검증(시간 초과 504, 연결 실패 502) |
-| `src/shared/axios/kakao-server-axios.ts`             | 서버에서 카카오를 직접 부르는 인스턴스(첫 페이지 서버 렌더용)      |
+| 파일                                                 | 역할                                                                          |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `src/features/search-books/model/search-params.ts`   | URL 검색 조건(nuqs parser). 빈 검색어·잘못된 target 정규화                    |
+| `src/features/search-books/hooks/use-book-search.ts` | 전체 검색/상세 검색 정책(서로 초기화)                                         |
+| `src/features/search-books/model/search-history.ts`  | 검색 기록 규칙(최대 8개, 중복 없이 최근 순) — 순수 함수 + 테스트              |
+| `src/shared/lib/storage-store.ts`                    | localStorage 저장소. zod 로 검증하고 깨진 값은 버림, 탭 간 동기화             |
+| `src/entities/book/model/wishlist.ts`                | 찜 목록(찜한 시점 스냅샷 저장)                                                |
+| `src/entities/book/ui/BookRow/BookRow.tsx`           | 결과 한 줄과 상세보기 펼침(원가·할인가, 구매하기)                             |
+| `src/shared/ui/InfiniteScrollTrigger`                | IntersectionObserver 로 목록 끝에서 다음 페이지 요청                          |
+| `src/shared/ui/VirtualList`                          | 창 스크롤 가상 목록, 새로고침 때 보던 줄로 복원                               |
+| `src/app/api/kakao/[...path]/route.ts`               | 프록시: 허용 경로 검사, 키 헤더 추가(시간 초과 504, 연결 실패 502)            |
+| `src/shared/axios/kakao-server-axios.ts`             | 환경 변수 검증, 서버에서 카카오를 직접 부르는 인스턴스(첫 페이지 서버 렌더용) |
 
 ## 라이브러리 선택 이유
 
@@ -114,6 +122,19 @@ features/browse-search-results  useSuspenseInfiniteQuery → BookRow 목록
 2. **새로고침·공유 링크에서 결과가 HTML 로 바로** — 검색어가 있는 URL 은 서버가 카카오를 직접 불러 첫 페이지를 그리고(`HydrationBoundary`), 브라우저는 같은 쿼리 키로 이어받아 다음 페이지부터 프록시로 받습니다. 브라우저·서버 인스턴스를 인자로 바꿔 끼울 뿐 api·repository·queries 는 하나입니다. 서버 요청이 실패하면 에러 화면(`app/error.tsx`)이 받습니다.
 3. **URL 이 검색 상태의 단일 출처** — 검색어·상세 검색 조건이 URL 에 있어 새로고침·뒤로 가기·링크 공유가 그대로 동작하고, 전체 검색과 상세 검색의 상호 초기화도 URL 한 곳에서 처리됩니다. 서버와 브라우저가 같은 parser 로 URL 을 읽습니다.
 4. **검증된 저장소** — 검색 기록·찜 목록은 zod 스키마로 검증하는 `createStorageStore` 를 거칩니다. 저장값이 깨져도 앱이 죽지 않고, 다른 탭에서 찜하면 바로 반영됩니다(`useSyncExternalStore`).
-5. **끊김 없는 검색 경험** — 새 검색어의 결과가 올 때까지 `useDeferredValue` 로 이전 결과를 유지해 스켈레톤 깜빡임이 없고, 목록 끝 200px 전에 다음 페이지를 미리 요청합니다. 목록은 가상화해 길어져도 가볍고, 새로고침하면 이어 받은 만큼 서버가 다시 그려 보던 줄로 돌아갑니다. 찜 목록에 갔다 돌아와도 검색이 이어집니다.
+5. **끊김 없는 검색 경험** — 새로고침하면 이어 받은 만큼(`?page`) 서버가 다시 그려 보던 줄로 돌아가고, 찜 목록에 갔다 돌아와도 마지막 검색이 그대로 있습니다. 다음 페이지 요청이 실패하면 같은 요청을 되풀이하지 않고 "다시 시도" 버튼을 보입니다.
 6. **재사용 가능한 컴포넌트와 디자인 토큰** — Button·Select·Popover·EmptyState·BookRow 등은 props 만 받는 Pure UI 로 나눴고, 색·글꼴·간격은 피그마 스타일 가이드를 옮긴 토큰으로만 씁니다. Select·Popover·상세보기 펼침은 Radix 로 키보드·포커스 접근성을 갖췄고, 최근 검색어는 WAI-ARIA combobox 패턴(↑↓·Enter·Esc)으로 만들었습니다.
 7. **규칙을 도구로 강제** — FSD 레이어 방향, `useQuery` 대신 Suspense 훅, `process.env` 는 `shared/axios/kakao-server-axios.ts` 에서만 등 설계 규칙을 eslint 커스텀 규칙과 구조 검사 스크립트로 막고, 그 규칙 자체도 테스트합니다(`tests/eslint-rules.test.ts`).
+
+## 성능 최적화
+
+| 항목        | 방법                                                                                                                                                                         |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 첫 화면     | 검색어가 있는 URL 은 서버가 결과까지 HTML 로 그립니다. 서버는 프록시를 거치지 않고 카카오로 바로 가서 왕복이 하나 줄고, 브라우저는 다시 요청하지 않습니다                    |
+| 긴 목록     | `@tanstack/react-virtual` 로 화면 근처 줄만 DOM 에 둡니다. 수백 건을 이어 받아도 DOM 크기가 일정합니다                                                                       |
+| 다음 페이지 | `IntersectionObserver` 로 목록 끝 200px 전에 미리 요청합니다(스크롤 이벤트마다 위치 계산 없음). 불러오는 중·마지막 페이지면 관찰을 끊어 중복 요청이 없습니다                 |
+| 검색 전환   | `useDeferredValue` 로 새 결과가 올 때까지 이전 결과를 유지합니다. 검색마다 스켈레톤으로 깜빡이지 않습니다                                                                    |
+| 캐시·재시도 | 같은 조건은 60초 동안 캐시에서 바로 그리고(뒤로 가기·재검색), 창 포커스 재요청은 끕니다. 재시도는 네트워크·시간 초과·5xx 만 1회입니다                                        |
+| 이미지·폰트 | 표지는 `next/image` 로 표시 크기만큼만, 화면 밖은 lazy 로 받습니다. 표지가 없어도 같은 크기 칸으로 줄 높이가 흔들리지 않습니다. 폰트는 `next/font` 로 self-host(쓰는 굵기만) |
+
+자세한 내용과 하지 않은 것(측정 없는 `memo` 덧대기 등)은 [docs/performance.md](docs/performance.md) 에 있습니다.

@@ -95,12 +95,12 @@ export const bookQueries = {
 - 프록시 `src/app/api/kakao/[...path]/route.ts`(GET 만 export, 전달 로직이 이 파일에 다 있다): 같은 파일의 `ALLOWED_PATHS`(`/v3/search/book` 하나)에 있는 경로만 전달하고, `src/shared/axios/kakao-server-axios.ts` 의 `getKakaoServerConfig().headers` 로 `Authorization: KakaoAK <REST API 키>` 를 붙인다. 쿼리 문자열은 그대로 넘긴다.
 - 키는 서버 env 에만 있다. 브라우저 번들·브라우저 요청 어디에도 나가지 않고, 카카오에 CORS 를 열 필요도 없다. 인증 헤더는 프록시와 서버 인스턴스 모두 `src/shared/axios/kakao-server-axios.ts` 한 곳에서 만든다.
 
-| 무엇을        | 어디서                                                                                                                                           |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 허용 목록     | `src/app/api/kakao/[...path]/route.ts` 의 `ALLOWED_PATHS` — 목록 밖 경로는 카카오를 부르지 않고 404. GET 외 메서드는 route 가 export 하지 않는다 |
-| 인증 헤더     | `src/shared/axios/kakao-server-axios.ts` **한 곳**(프록시·서버 인스턴스). 모듈 전역에 저장하지 않는다                                            |
-| 실패          | 시간 초과 504, 연결 실패 502. 카카오 응답(에러 포함)은 상태·바디 그대로 전달                                                                     |
-| 서버 env 검증 | `src/shared/axios/kakao-server-axios.ts`(§9)                                                                                                     |
+| 무엇을        | 어디서                                                                                                                                                        |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 허용 목록     | `src/app/api/kakao/[...path]/route.ts` 의 `ALLOWED_PATHS` — 목록 밖 경로는 카카오를 부르지 않고 404. GET 외 메서드는 route 가 export 하지 않는다              |
+| 인증 헤더     | `src/shared/axios/kakao-server-axios.ts` 의 `getKakaoServerConfig()` **한 곳**(프록시·서버 인스턴스). 첫 호출 때 env 를 검증해 만들고 서버 모듈 안에 캐시한다 |
+| 실패          | 시간 초과 504, 연결 실패 502. 카카오 응답(에러 포함)은 상태·바디 그대로 전달                                                                                  |
+| 서버 env 검증 | `src/shared/axios/kakao-server-axios.ts`(§9)                                                                                                                  |
 
 테스트: `tests/kakao-proxy.test.ts`(키를 KakaoAK 로 붙이는지, 허용 목록 밖 404, 응답 그대로 전달, 504/502).
 
@@ -191,7 +191,7 @@ const deferredFilter = useDeferredValue(filter)
 | 키가 바뀔 때    | 검색 조건이 바뀌면 `useDeferredValue` 로 새 결과가 올 때까지 이전 결과를 유지                                            | 검색마다 스켈레톤이 깜빡이지 않는다                                                    |
 | 경계 초기화     | 결과 영역의 `SectionErrorBoundary` 는 `key` 에 검색 조건을 넣는다                                                        | 실패 뒤 다른 검색을 하면 실패 화면이 남지 않는다                                       |
 
-**실패 처리 — 그 영역의 에러 경계가 받는다.** `useSuspenseInfiniteQuery` 가 던지면 그 영역의 `SectionErrorBoundary` 만 실패 화면이 된다(헤더·검색창은 그대로). "다시 시도"는 쿼리 에러를 지우고 다시 받는다(docs/errors-and-logging.md §3). 다음 페이지 요청이 실패하면 경계로 던지지 않고(이미 받은 결과는 그대로) 목록 아래에 "다음 검색 결과를 불러오지 못했습니다" + "다시 시도" 버튼을 보인다. 그동안 스크롤 트리거는 멈춘다(`SearchResultList`).
+**실패 처리 — 그 영역의 에러 경계가 받는다.** `useSuspenseInfiniteQuery` 가 던지면 그 영역의 `SectionErrorBoundary` 만 실패 화면이 된다(헤더·검색창은 그대로). "다시 시도"는 쿼리 에러를 지우고 다시 받는다(docs/errors-and-logging.md §3). 다음 페이지 요청이 실패하면 경계로 던지지 않고(이미 받은 결과는 그대로) 목록 아래에 스크롤 트리거 대신 "다음 검색 결과를 불러오지 못했습니다" + "다시 시도"(`fetchNextPage`) 버튼을 보인다(`SearchResultList` 의 `isFetchNextPageError`). 자동으로 다시 부르지 않는다.
 
 **금지**
 
@@ -226,13 +226,14 @@ const bookKeys = {
 - 저장소는 `shared/lib/storage-store.ts` 의 `createStorageStore({ key, schema, fallback })` 하나로 만든다. 읽을 때 zod 로 검증하고, 스키마와 다르면(이전 버전·손상) 버리고 `fallback` 으로 시작한다(키만 warn 로그).
 - 컴포넌트는 `shared/hooks/use-storage-store.ts` 의 `useStorageStore(store)`(`useSyncExternalStore`)로 구독한다. 다른 탭에서 바꾼 값도 `storage` 이벤트로 따라간다.
 - 서버 렌더와 hydrate 첫 렌더는 `fallback` 으로 그린다. 저장값에 따라 크게 바뀌는 영역(찜 목록)은 `ssr: false` 로 브라우저에서 처음 그린다(§5).
-- 바꾸는 규칙(추가·삭제·토글)은 model 의 순수 함수(`toggleWishlist`, `addSearchHistory`)로 두고 단위 테스트한다. hook 은 `store.set(prev => fn(prev, ...))` 로 부르기만.
+- 바꾸는 규칙(추가·삭제·토글)은 model 의 순수 함수(`toggleWishlist`, `addSearchHistory`, `removeSearchHistory`)로 두고 단위 테스트한다. container·hook(`WishlistToggle`, `useSearchHistory`)은 `store.set(prev => fn(prev, ...))` 로 부르기만.
 - `localStorage` 를 컴포넌트에서 직접 읽고 쓰지 않는다.
 
 ## 8. URL 상태
 
 - URL 상태는 **nuqs** 로만 읽고 쓴다. `window.history.pushState/replaceState` 직접 호출, `history.state` 조작은 lint 가 막는다.
-- parser 는 feature 의 `model/` 에 하나만 둔다 — `features/search-books/model/search-params.ts` 의 `bookSearchParsers`(`?q` 검색어, `?target` `title`|`person`|`publisher`). 읽고 쓰는 곳은 `hooks/use-book-search.ts` 하나.
+- 검색 parser 는 feature 의 `model/` 에 하나만 둔다 — `features/search-books/model/search-params.ts` 의 `bookSearchParsers`(`?q` 검색어, `?target` `title`|`person`|`publisher`, `?page` 이어 받은 페이지 수). 브라우저에서 읽고 쓰는 곳은 `hooks/use-book-search.ts` 하나, 서버는 같은 parser 의 `parseBookSearchParams`.
+- 찜 목록 화면의 `?page`(그린 페이지 수)는 검색과 무관해 `BrowseWishlist` 가 `useQueryState('page', parseAsInteger…)` 로 직접 읽고 쓴다.
 - 잘못된 값은 parser 에서 정규화한다(공백뿐인 `?q` → `null`, `?target=abc` → `null` = 전체 검색). 화면 코드에서 방어하지 않는다.
 - 전체 검색(`target` 없음)과 상세 검색(`target` 있음)은 동시에 걸리지 않는다. 한쪽으로 검색하면 다른 쪽 조건을 지운다.
 - 검색은 `history: 'push'` — 뒤로 가기로 이전 검색 결과에 돌아간다. 새로고침·링크 공유에서도 같은 결과를 보인다.
@@ -249,7 +250,7 @@ const bookKeys = {
 
 - `process.env` 는 `src/shared/axios/kakao-server-axios.ts` 한 곳에서만 읽고 zod 로 검증한다(lint). 틀리면 어떤 키가 틀렸는지 알려 주며 실패한다. 함수 안에서 읽어 빌드 때는 필요 없다.
 - 브라우저는 키를 모른다. `NEXT_PUBLIC_` 변수는 쓰지 않는다(비밀이 번들에 들어간다).
-- 로컬 값은 `.env.local`(git 무시). 예시는 `.env.example`.
+- 로컬 값은 `.env`(`cp .env.example .env`). `.env*` 는 git 이 무시하고 `.env.example` 만 추적한다.
 
 ## 10. 새 엔드포인트 추가 순서
 

@@ -2,15 +2,15 @@
 
 ## 1. 명령
 
-| 명령             | 하는 일                                           | 언제                       |
-| ---------------- | ------------------------------------------------- | -------------------------- |
-| `pnpm typecheck` | `next typegen`(라우트 타입 생성) → `tsc --noEmit` | 항상                       |
-| `pnpm lint`      | eslint → `check-structure` → `check-workarounds`  | 항상                       |
-| `pnpm test`      | vitest (단위 + 프록시 + lint 규칙 테스트)         | 항상                       |
-| `pnpm knip`      | 안 쓰는 파일·export·의존성                        | 항상                       |
-| `pnpm verify`    | 위 넷을 순서대로. **완료 기준**                   | 커밋 전                    |
-| `pnpm e2e`       | Playwright(운영 빌드, 가짜 카카오 서버)           | UI·데이터 흐름을 바꿨을 때 |
-| `pnpm build`     | 운영 빌드                                         | 배포 설정을 바꿨을 때      |
+| 명령             | 하는 일                                           | 언제                                       |
+| ---------------- | ------------------------------------------------- | ------------------------------------------ |
+| `pnpm typecheck` | `next typegen`(라우트 타입 생성) → `tsc --noEmit` | 항상                                       |
+| `pnpm lint`      | eslint → `check-structure` → `check-workarounds`  | 항상                                       |
+| `pnpm test`      | vitest (단위 + 프록시 + lint 규칙 테스트)         | 항상                                       |
+| `pnpm knip`      | 안 쓰는 파일·export·의존성                        | 항상                                       |
+| `pnpm verify`    | 위 넷을 순서대로. **완료 기준**                   | 작업을 끝낼 때, push 때(lefthook pre-push) |
+| `pnpm e2e`       | Playwright(운영 빌드, 가짜 카카오 서버)           | UI·데이터 흐름을 바꿨을 때                 |
+| `pnpm build`     | 운영 빌드                                         | 배포 설정을 바꿨을 때                      |
 
 판단은 **exit code** 로 한다. `| tail` 로 출력을 자르면 실패가 가려지니 쓰지 않는다.
 
@@ -35,8 +35,8 @@
 - 운영 빌드(`next build && next start`, 포트 3100)로 돈다(`playwright.config.ts`). hydrate 시점이 실제와 같고, hydration 오류는 운영에서도 콘솔 에러(React #418 등)로 나온다. dev 서버는 첫 컴파일이 느려 hydrate 전에 클릭이 들어가는 등 실제와 다른 경쟁이 생긴다.
 - **카카오는 가짜 카카오 서버(`e2e/fake-kakao.mjs`)로 대신한다.** `playwright.config.ts` 가 가짜 서버(3101)와 앱(3100)을 띄우고 `KAKAO_API_BASE_URL` 로 가짜 서버를 가리킨다. 서버 렌더(`app/page.tsx`)와 프록시(`route.ts`)가 둘 다 그곳을 부르므로 `?q` 로 바로 열기·새로고침·탭 이동도 실제 경로대로 돈다. REST API 키는 더미 값이다.
 - 검색어마다 `<검색어> 1` ~ `<검색어> 25` 25권(페이지당 10권)을 준다. 브라우저가 프록시로 보낸 요청은 픽스처의 `kakaoRequests` 로 확인한다(`e2e/fixtures.ts`).
-- 고정 응답은 카카오 응답 모양(`meta`, `documents`)을 따른다. 실패 응답이 필요하면 `page.route` 로 그 요청만 가로챈다(`{ errorType, message }`, 502/504).
-- 콘솔 에러가 없어야 통과한다. hydration 불일치가 콘솔 에러로 나오기 때문이다. 실패가 예상되는 테스트만 그 메시지를 허용한다.
+- 고정 응답은 카카오 응답 모양(`meta`, `documents`)을 따른다. 실패 경로는 그 요청만 `page.route` 로 가로채 만든다(`search-error.spec.ts`: 다음 페이지 502 → "다시 시도"). 실패 분류 자체는 단위 테스트(`create-axios.test.ts`, `kakao-proxy.test.ts`)가 맡는다.
+- 콘솔 에러가 하나라도 나면 실패한다(`e2e/fixtures.ts`). hydration 불일치가 콘솔 에러로 나오기 때문이다. 실패를 일부러 만드는 테스트만 `test.use({ allowedConsoleErrors: [/502/] })` 로 그 메시지를 허용한다.
 - localStorage(찜·검색 기록)는 테스트마다 새 브라우저 컨텍스트라 비어 있다. 미리 채워야 하면 `addInitScript` 로 넣는다.
 - 처음 한 번 브라우저 설치: `pnpm exec playwright install chromium-headless-shell`.
 
