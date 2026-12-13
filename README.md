@@ -63,7 +63,7 @@ src/
 ### 데이터 흐름
 
 ```
-첫 페이지(서버 렌더)
+첫 페이지(SSR)
   /?q=… ─▶ app/page.tsx(서버) ─ URL 파싱 ─ fetchInfiniteQuery
               getServerKakaoApi() ── Authorization: KakaoAK <키> ──▶ dapi.kakao.com
               성공 → 결과를 HTML 로 그리고 캐시를 HydrationBoundary 로 브라우저에 넘김
@@ -83,23 +83,23 @@ features/browse-search-results  useSuspenseInfiniteQuery → BookRow 목록
 - **카카오 인스턴스 둘**: 브라우저용 `kakaoAxios`(프록시 경유)와 서버용 `getServerKakaoApi()`(카카오 직접, `server-only`)는 같은 `createAxios` 로 만들어 에러 변환이 같고 주소·키만 다릅니다. 서버는 키를 가지고 있으니 자기 `/api` 를 다시 부르지 않고 카카오로 바로 갑니다.
 - **응답 검증**: 외부 API 응답은 `zod` 스키마로 검증한 뒤에만 화면에 쓰입니다(`src/entities/book/model/book.ts`). 모양이 다르면 에러 경계가 받습니다.
 - **로딩·에러**: `Suspense` 와 영역별 `SectionErrorBoundary` 가 맡습니다. 검색 실패는 결과 영역만 실패 화면으로 바뀌고 "다시 시도"할 수 있습니다.
-- **첫 페이지 서버 렌더**: 검색어가 있는 URL 로 들어오면 서버가 첫 페이지(10건)를 받아 HTML 에 넣습니다. 브라우저는 같은 쿼리 키로 이어받아 다시 요청하지 않고, 다음 페이지부터 프록시로 받습니다. 서버 요청이 실패하면 에러를 던져 에러 화면(`app/error.tsx`)이 받습니다.
+- **첫 페이지 SSR**: 검색어가 있는 URL 로 들어오면 서버 컴포넌트(`app/page.tsx`)가 React Query 로 첫 페이지(10건)를 prefetch 하고, 결과 목록까지 SSR 한 HTML 을 보냅니다. 캐시는 `HydrationBoundary` 로 넘겨 브라우저는 hydrate 후 다시 요청하지 않고, 다음 페이지부터 프록시로 받습니다. 서버 요청이 실패하면 에러를 던져 에러 화면(`app/error.tsx`)이 받습니다.
 - **찜 목록**: 브라우저 저장소에만 있는 데이터라 `next/dynamic(ssr: false)`(`BrowseWishlistClientOnly`)로 브라우저에서 처음 그립니다.
 
 ### 주요 파일
 
-| 파일                                                 | 역할                                                                          |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `src/features/search-books/model/search-params.ts`   | URL 검색 조건(nuqs parser). 빈 검색어·잘못된 target 정규화                    |
-| `src/features/search-books/hooks/use-book-search.ts` | 전체 검색/상세 검색 정책(서로 초기화)                                         |
-| `src/features/search-books/model/search-history.ts`  | 검색 기록 규칙(최대 8개, 중복 없이 최근 순) — 순수 함수 + 테스트              |
-| `src/shared/lib/storage-store.ts`                    | localStorage 저장소. zod 로 검증하고 깨진 값은 버림, 탭 간 동기화             |
-| `src/entities/book/model/wishlist.ts`                | 찜 목록(찜한 시점 스냅샷 저장)                                                |
-| `src/entities/book/ui/BookRow/BookRow.tsx`           | 결과 한 줄과 상세보기 펼침(원가·할인가, 구매하기)                             |
-| `src/shared/ui/InfiniteScrollTrigger`                | IntersectionObserver 로 목록 끝에서 다음 페이지 요청                          |
-| `src/shared/ui/VirtualList`                          | 창 스크롤 가상 목록, 새로고침 때 보던 줄로 복원                               |
-| `src/app/api/kakao/[...path]/route.ts`               | 프록시: 허용 경로 검사, 키 헤더 추가(시간 초과 504, 연결 실패 502)            |
-| `src/shared/axios/kakao-server-axios.ts`             | 환경 변수 검증, 서버에서 카카오를 직접 부르는 인스턴스(첫 페이지 서버 렌더용) |
+| 파일                                                 | 역할                                                                     |
+| ---------------------------------------------------- | ------------------------------------------------------------------------ |
+| `src/features/search-books/model/search-params.ts`   | URL 검색 조건(nuqs parser). 빈 검색어·잘못된 target 정규화               |
+| `src/features/search-books/hooks/use-book-search.ts` | 전체 검색/상세 검색 정책(서로 초기화)                                    |
+| `src/features/search-books/model/search-history.ts`  | 검색 기록 규칙(최대 8개, 중복 없이 최근 순) — 순수 함수 + 테스트         |
+| `src/shared/lib/storage-store.ts`                    | localStorage 저장소. zod 로 검증하고 깨진 값은 버림, 탭 간 동기화        |
+| `src/entities/book/model/wishlist.ts`                | 찜 목록(찜한 시점 스냅샷 저장)                                           |
+| `src/entities/book/ui/BookRow/BookRow.tsx`           | 결과 한 줄과 상세보기 펼침(원가·할인가, 구매하기)                        |
+| `src/shared/ui/InfiniteScrollTrigger`                | IntersectionObserver 로 목록 끝에서 다음 페이지 요청                     |
+| `src/shared/ui/VirtualList`                          | 창 스크롤 가상 목록, 새로고침 때 보던 줄로 복원                          |
+| `src/app/api/kakao/[...path]/route.ts`               | 프록시: 허용 경로 검사, 키 헤더 추가(시간 초과 504, 연결 실패 502)       |
+| `src/shared/axios/kakao-server-axios.ts`             | 환경 변수 검증, 서버에서 카카오를 직접 부르는 인스턴스(첫 페이지 SSR 용) |
 
 ## 라이브러리 선택 이유
 
@@ -119,7 +119,7 @@ features/browse-search-results  useSuspenseInfiniteQuery → BookRow 목록
 ## 강조하고 싶은 기능
 
 1. **API 키를 브라우저에 노출하지 않는 프록시** — `NEXT_PUBLIC_` 변수를 쓰지 않고, 서버 route handler 가 허용한 엔드포인트에만 키를 붙여 전달합니다. 프록시 동작(헤더 추가, 허용 목록, 504/502)은 테스트로 고정했습니다(`tests/kakao-proxy.test.ts`).
-2. **새로고침·공유 링크에서 결과가 HTML 로 바로** — 검색어가 있는 URL 은 서버가 카카오를 직접 불러 첫 페이지를 그리고(`HydrationBoundary`), 브라우저는 같은 쿼리 키로 이어받아 다음 페이지부터 프록시로 받습니다. 브라우저·서버 인스턴스를 인자로 바꿔 끼울 뿐 api·repository·queries 는 하나입니다. 서버 요청이 실패하면 에러 화면(`app/error.tsx`)이 받습니다.
+2. **검색 결과 SSR** — 새로고침·공유 링크처럼 검색어가 있는 URL 은 서버가 카카오를 직접 불러 첫 페이지를 prefetch 하고 결과 목록까지 SSR 합니다. 캐시는 `HydrationBoundary` 로 넘겨 브라우저는 hydrate 후 다시 요청하지 않고, 다음 페이지부터 프록시로 받습니다. 브라우저·서버 인스턴스를 인자로 바꿔 끼울 뿐 api·repository·queries 는 하나입니다. 서버 요청이 실패하면 에러 화면(`app/error.tsx`)이 받습니다.
 3. **URL 이 검색 상태의 단일 출처** — 검색어·상세 검색 조건이 URL 에 있어 새로고침·뒤로 가기·링크 공유가 그대로 동작하고, 전체 검색과 상세 검색의 상호 초기화도 URL 한 곳에서 처리됩니다. 서버와 브라우저가 같은 parser 로 URL 을 읽습니다.
 4. **검증된 저장소** — 검색 기록·찜 목록은 zod 스키마로 검증하는 `createStorageStore` 를 거칩니다. 저장값이 깨져도 앱이 죽지 않고, 다른 탭에서 찜하면 바로 반영됩니다(`useSyncExternalStore`).
 5. **끊김 없는 검색 경험** — 새로고침하면 이어 받은 만큼(`?page`) 서버가 다시 그려 보던 줄로 돌아가고, 찜 목록에 갔다 돌아와도 마지막 검색이 그대로 있습니다. 다음 페이지 요청이 실패하면 같은 요청을 되풀이하지 않고 "다시 시도" 버튼을 보입니다.
@@ -128,13 +128,13 @@ features/browse-search-results  useSuspenseInfiniteQuery → BookRow 목록
 
 ## 성능 최적화
 
-| 항목        | 방법                                                                                                                                                                         |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 첫 화면     | 검색어가 있는 URL 은 서버가 결과까지 HTML 로 그립니다. 서버는 프록시를 거치지 않고 카카오로 바로 가서 왕복이 하나 줄고, 브라우저는 다시 요청하지 않습니다                    |
-| 긴 목록     | `@tanstack/react-virtual` 로 화면 근처 줄만 DOM 에 둡니다. 수백 건을 이어 받아도 DOM 크기가 일정합니다                                                                       |
-| 다음 페이지 | `IntersectionObserver` 로 목록 끝 200px 전에 미리 요청합니다(스크롤 이벤트마다 위치 계산 없음). 불러오는 중·마지막 페이지면 관찰을 끊어 중복 요청이 없습니다                 |
-| 검색 전환   | `useDeferredValue` 로 새 결과가 올 때까지 이전 결과를 유지합니다. 검색마다 스켈레톤으로 깜빡이지 않습니다                                                                    |
-| 캐시·재시도 | 같은 조건은 60초 동안 캐시에서 바로 그리고(뒤로 가기·재검색), 창 포커스 재요청은 끕니다. 재시도는 네트워크·시간 초과·5xx 만 1회입니다                                        |
-| 이미지·폰트 | 표지는 `next/image` 로 표시 크기만큼만, 화면 밖은 lazy 로 받습니다. 표지가 없어도 같은 크기 칸으로 줄 높이가 흔들리지 않습니다. 폰트는 `next/font` 로 self-host(쓰는 굵기만) |
+| 항목         | 방법                                                                                                                                                                                                                                                         |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 첫 화면(SSR) | 검색어가 있는 URL 은 서버 컴포넌트(`app/page.tsx`)가 React Query 로 첫 페이지를 prefetch 하고, 결과 목록까지 SSR 한 HTML 을 보냅니다. 캐시는 `HydrationBoundary` 로 넘겨 hydrate 후 다시 요청하지 않습니다. 서버는 프록시를 거치지 않고 카카오로 바로 갑니다 |
+| 긴 목록      | `@tanstack/react-virtual` 로 화면 근처 줄만 DOM 에 둡니다. 수백 건을 이어 받아도 DOM 크기가 일정합니다                                                                                                                                                       |
+| 다음 페이지  | `IntersectionObserver` 로 목록 끝 200px 전에 미리 요청합니다(스크롤 이벤트마다 위치 계산 없음). 불러오는 중·마지막 페이지면 관찰을 끊어 중복 요청이 없습니다                                                                                                 |
+| 검색 전환    | `useDeferredValue` 로 새 결과가 올 때까지 이전 결과를 유지합니다. 검색마다 스켈레톤으로 깜빡이지 않습니다                                                                                                                                                    |
+| 캐시·재시도  | 같은 조건은 60초 동안 캐시에서 바로 그리고(뒤로 가기·재검색), 창 포커스 재요청은 끕니다. 재시도는 네트워크·시간 초과·5xx 만 1회입니다                                                                                                                        |
+| 이미지·폰트  | 표지는 `next/image` 로 표시 크기만큼만, 화면 밖은 lazy 로 받습니다. 표지가 없어도 같은 크기 칸으로 줄 높이가 흔들리지 않습니다. 폰트는 `next/font` 로 self-host(쓰는 굵기만)                                                                                 |
 
 자세한 내용과 하지 않은 것(측정 없는 `memo` 덧대기 등)은 [docs/performance.md](docs/performance.md) 에 있습니다.
