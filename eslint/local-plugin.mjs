@@ -56,7 +56,7 @@ const noServerImportInClient = {
     docs: { description: "'use client' 파일은 서버 전용 모듈을 import 하지 않는다." },
     messages: {
       serverInClient:
-        '\'use client\' 파일이 서버 전용 모듈 "{{source}}" 를 import 한다. 서버 값이 필요하면 서버 컴포넌트(view)에서 읽어 props 로 넘긴다.',
+        '\'use client\' 파일이 서버 전용 모듈 "{{source}}" 를 import 한다. 서버 값이 필요하면 서버 컴포넌트(app/page.tsx)에서 읽어 props·HydrationBoundary 로 넘긴다.',
     },
     schema: [],
   },

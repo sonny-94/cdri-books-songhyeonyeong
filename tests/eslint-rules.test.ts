@@ -20,6 +20,18 @@ type Case = { name: string; file: string; code: string; expected: string[] }
 
 const MUST_FAIL: Case[] = [
   {
+    name: 'views(클라이언트)가 server 를 import(서버 일은 app/page.tsx)',
+    file: 'src/views/search/Bad.tsx',
+    code: `'use client'\nimport { getServerKakaoApi } from '@/server/kakao-api'\nexport function Bad() { void getServerKakaoApi; return null }`,
+    expected: ['no-restricted-imports'],
+  },
+  {
+    name: 'feature 가 다른 feature 를 import(조립은 views 에서)',
+    file: 'src/features/browse-wishlist/BrowseWishlist.tsx',
+    code: `import { WishlistToggle } from '@/features/toggle-wishlist'\nexport function BrowseWishlist() { void WishlistToggle; return null }`,
+    expected: ['no-restricted-imports'],
+  },
+  {
     name: '서버가 요청 헤더로 자기 /api 주소를 만들어 호출',
     file: 'src/views/search/Bad.tsx',
     code: `import { headers } from 'next/headers'
@@ -188,18 +200,6 @@ export default function Page() { redirect('/wishlist') }`,
     expected: ['no-restricted-imports'],
   },
   {
-    name: 'page.tsx 가 widget·feature 를 import(상호작용 화면은 views 로 분리)',
-    file: 'src/app/search/[isbn]/page.tsx',
-    code: `import { WishlistToggle } from '@/features/toggle-wishlist'\nexport default function Page() { void WishlistToggle; return null }`,
-    expected: ['no-restricted-imports'],
-  },
-  {
-    name: 'page.tsx 가 아닌 app 파일(layout)은 entity 를 import 하지 않는다',
-    file: 'src/app/search/layout.tsx',
-    code: `import { bookQueries } from '@/entities/book'\nexport default function Layout() { void bookQueries; return null }`,
-    expected: ['no-restricted-imports'],
-  },
-  {
     name: 'src/server 가 entity 를 import(server 는 shared 만)',
     file: 'src/server/bad.ts',
     code: `import 'server-only'\nimport { bookQueries } from '@/entities/book'\nexport const x = bookQueries`,
@@ -306,12 +306,6 @@ export default function Page() { redirect('/wishlist') }`,
     name: "'use server' 사용",
     file: 'src/features/toggle-wishlist/model/bad.ts',
     code: `'use server'\nexport async function act() {}`,
-    expected: ['no-restricted-syntax'],
-  },
-  {
-    name: 'views 에 use client',
-    file: 'src/views/search/Bad.tsx',
-    code: `'use client'\nexport function Bad() { return null }`,
     expected: ['no-restricted-syntax'],
   },
   {

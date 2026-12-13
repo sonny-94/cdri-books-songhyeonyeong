@@ -27,7 +27,7 @@ function respond(status: number, data: unknown): AxiosAdapter {
 }
 
 const client = (status: number, data: unknown) =>
-  createAxios({ baseURL: 'http://upstream.test', timeoutMs: 1000, adapter: respond(status, data) })
+  createAxios({ baseURL: 'http://kakao.test', timeoutMs: 1000, adapter: respond(status, data) })
 
 async function classified(promise: Promise<unknown>) {
   try {

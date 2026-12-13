@@ -72,12 +72,12 @@ logError(log, 'section failed', error, { title }) // kind/status/code 만 뽑아
 - `debug` 는 운영 빌드에서 버린다.
 - 외부 수집기(Sentry 등)를 붙일 때는 `writeLogLine()` 한 곳만 바꾼다. 화면 코드는 바뀌지 않는다.
 
-## 7. 업스트림 프록시의 에러
+## 7. 카카오 프록시의 에러
 
-`src/server/upstream.ts`:
+`src/server/kakao-proxy.ts`(route `app/api/kakao/[...path]/route.ts` 는 GET 만 export):
 
-- 모르는 업스트림, 허용 목록(`src/server/upstreams.ts`)에 없는 메서드·경로 → 업스트림을 부르지 않고 `404 {message}`
-- 업스트림에 닿지 못함 → `502 {message}`, 시간 초과(`KAKAO_API_TIMEOUT_MS`) → `504 {message}`
-- 업스트림 응답은 상태 코드와 바디를 그대로 전달한다(에러 바디 해석은 브라우저의 `kakaoAxios` 응답 인터셉터가 한다). 그래서 이 파일만 axios 인스턴스가 아니라 `fetch` 를 쓴다. 업스트림 5xx 는 error 로그를 남긴다.
+- 허용 경로(`ALLOWED_PATHS`)에 없는 경로 → 카카오를 부르지 않고 `404 {message}`
+- 카카오에 닿지 못함 → `502 {message}`, 시간 초과(`KAKAO_API_TIMEOUT_MS`) → `504 {message}`
+- 카카오 응답은 상태 코드와 바디를 그대로 전달한다(에러 바디 해석은 브라우저의 `kakaoAxios` 응답 인터셉터가 한다). 그래서 이 파일만 axios 인스턴스가 아니라 `fetch` 를 쓴다. 카카오 5xx 는 error 로그를 남긴다.
 - 시간 초과는 fetch 의 `TimeoutError` 로 구분한다(이 파일 안에서만).
-- 업스트림 주소·원인 메시지·키는 응답에 싣지 않는다. 로그에만 분류와 경로를 남긴다.
+- 카카오 주소·원인 메시지·키는 응답에 싣지 않는다. 로그에만 분류와 경로를 남긴다.

@@ -10,58 +10,59 @@ Feature-Sliced Design(FSD)을 가볍게 쓴다. 위 레이어는 아래 레이�
 ```
 src/
   app/                                  라우팅 (Next App Router)
-    page.tsx                            / → views/book-search
+    page.tsx                            / → URL 읽기·서버 첫 페이지 prefetch → HydrationBoundary > BookSearchView
     wishlist/page.tsx                   /wishlist → views/wishlist
-    api/proxy/[upstream]/[...path]/     카카오 프록시 route (server/upstream 으로 전달)
-    layout.tsx, error.tsx, global-error.tsx, not-found.tsx, globals.css
-  views/                                화면 = 서버 컴포넌트
-    book-search/                        BookSearchView(async, URL 읽기·서버 첫 페이지)
+    api/kakao/[...path]/                카카오 프록시 route, GET 만 (server/kakao-proxy 로 전달)
+    layout.tsx(AppHeader), error.tsx, global-error.tsx, not-found.tsx, globals.css
+  views/                                화면 = 클라이언트 조립('use client'), features 배치
+    book-search/                        BookSearchView
     wishlist/                           WishlistView
-  widgets/                              화면 영역 = 여러 feature·entity 조합
+  widgets/                              여러 화면이 그대로 쓰는 큰 독립 블록
     app-header/                         AppHeader (로고·내비게이션)
-    search-results/                     SearchResults · SearchResultList
-    wishlist-books/                     WishlistBooks · WishlistBooksClientOnly
   features/                             사용자 행동 하나
     search-books/                       SearchBooks, hooks/use-book-search·use-search-history,
-                                        model/search-params(nuqs)·search-history, ui/SearchBar·DetailSearchPopover
+                                        model/search-params(nuqs)·search-history·last-search, ui/SearchBar·DetailSearchPopover
+    browse-search-results/              BrowseSearchResults · SearchResultList
+    browse-wishlist/                    BrowseWishlist · BrowseWishlistClientOnly
     toggle-wishlist/                    WishlistToggle, ui/HeartButton
   entities/                             도메인 데이터
     book/                               api · repository · queries · model/book·wishlist · ui/BookRow·BookThumbnail
   shared/                               도메인을 모르는 공용 코드 (§3)
-  server/                               서버 전용 (특수 레이어): env · auth · upstream · upstreams · kakao-api
+  server/                               서버 전용 (특수 레이어): env · auth · kakao-proxy · kakao-api
 design-tokens/                          Tailwind 4 토큰·기본·컴포넌트 클래스 (§3)
 ```
 
 | from \ to | views  | widgets | features | entities | shared | server |
 | --------- | :----: | :-----: | :------: | :------: | :----: | :----: |
-| app       |   ✅   |   ❌    |    ❌    |    ❌    |   ✅   |   ✅   |
-| views     | 자기만 |   ✅    |    ✅    |    ✅    |   ✅   |   ✅   |
+| app       |   ✅   |   ✅    |    ✅    |    ✅    |   ✅   |   ✅   |
+| views     | 자기만 |   ✅    |    ✅    |    ✅    |   ✅   |   ❌   |
 | widgets   |   ❌   | 자기만  |    ✅    |    ✅    |   ✅   |   ❌   |
 | features  |   ❌   |   ❌    |  자기만  |    ✅    |   ✅   |   ❌   |
 | entities  |   ❌   |   ❌    |    ❌    |  자기만  |   ✅   |   ❌   |
 | shared    |   ❌   |   ❌    |    ❌    |    ❌    |   ✅   |   ❌   |
 | server    |   ❌   |   ❌    |    ❌    |    ❌    |   ✅   |   ✅   |
 
-views 는 entity 를 import 한다 — `BookSearchView` 는 `bookQueries.search(filter, getServerKakaoApi())` 로 첫 페이지를 서버에서 받는다(docs/data-flow.md §5). 서버에서 쓰면 안 되는 것은 브라우저 인스턴스 `kakaoAxios`(상대 경로) 하나다 — 서버 코드는 `getServerKakaoApi()` 를 넘긴다. `server/` 는 레이어 규칙대로 shared 만 import 한다(`server/kakao-api.ts` 는 `shared/axios/create-axios` 의 `createAxios`·`Api`).
+서버 쪽 조립은 `app/page.tsx` 한 곳이다 — URL 을 `parseBookSearchParams`·`toBookSearchFilter`(features/search-books)로 읽고 `bookQueries.search(filter, getServerKakaoApi())` 로 첫 페이지를 받아 `HydrationBoundary` 안에 view 를 그린다(docs/data-flow.md §5). 그래서 `server` 를 import 하는 레이어는 app 뿐이다. 서버에서 쓰면 안 되는 것은 브라우저 인스턴스 `kakaoAxios`(상대 경로) 하나다 — 서버 코드는 `getServerKakaoApi()` 를 넘긴다. `server/` 는 레이어 규칙대로 shared 만 import 한다(`server/kakao-api.ts` 는 `shared/axios/create-axios` 의 `createAxios`·`Api`).
 
 **왜 이렇게 나누나**
 
 - 아래 레이어일수록 많이 쓰이고 적게 바뀐다. 의존 방향을 한쪽으로 묶으면 바꿀 때 영향 범위가 위로만 번진다.
 - 같은 레이어의 슬라이스끼리 import 하지 않으면, 슬라이스 하나를 지우거나 옮겨도 형제가 깨지지 않는다.
-  둘 다 필요한 것은 아래 레이어로 내리거나, 위 레이어에서 조합한다(예: `widgets/search-results` 가 `search-books` 의 검색 조건과 `toggle-wishlist` 의 찜 버튼을 조합).
-- `app` 이 widgets/features 를 직접 쓰지 않는 이유: 라우트 파일이 화면 조립을 떠맡기 시작하면 page.tsx 가 비대해지고 서버/클라이언트 경계가 흐려진다. 화면은 view 에서 만든다.
-- `server` 를 따로 둔 이유: 서버 전용 코드(카카오 REST API 키, 업스트림 주소, 프록시)가 `shared` 에 섞이면 브라우저 번들에 딸려 들어가거나, 브라우저 코드가 실수로 서버 모듈을 import 한다. `server/` 의 모든 파일은 `import 'server-only'` 로 시작해 브라우저 번들에 들어가면 빌드가 실패한다.
+  둘 다 필요한 것은 아래 레이어로 내리거나, 위 레이어에서 조합한다. 예: `BookSearchView` 가 `search-books` 의 검색 조건(`filter`)을 `browse-search-results` 에 넘기고, `toggle-wishlist` 의 찜 버튼을 slot(`renderAction={(book) => <WishlistToggle book={book} />}`)으로, 페이지 수 기록을 콜백(`onLoadedPagesChange`)으로 끼운다.
+- view 는 클라이언트 컴포넌트로 features 를 조립하는 자리다. 서버 일(URL 읽기·첫 페이지 prefetch)은 `app/page.tsx` 가 한다 — view 를 서버 컴포넌트로 두면 feature 끼리 잇는 slot·콜백(함수 props)을 넘길 수 없다.
+- widgets 는 FSD 공식 정의대로 여러 화면에서 그대로 쓰는 큰 독립 블록만 둔다(헤더 `AppHeader`). 모든 화면에 같은 헤더는 `app/layout.tsx` 에 한 번 둔다. 한 화면에서만 쓰는 영역은 feature 로 두고 view 가 조립한다.
+- `server` 를 따로 둔 이유: 서버 전용 코드(카카오 REST API 키, 카카오 주소, 프록시)가 `shared` 에 섞이면 브라우저 번들에 딸려 들어가거나, 브라우저 코드가 실수로 서버 모듈을 import 한다. `server/` 의 모든 파일은 `import 'server-only'` 로 시작해 브라우저 번들에 들어가면 빌드가 실패한다.
 
 ## 2. 슬라이스 안 구조
 
 | 레이어   | 허용 폴더                                                    | 예                                               |
 | -------- | ------------------------------------------------------------ | ------------------------------------------------ |
 | views    | (폴더 없음) `PascalCase.tsx` + kebab-case `.ts` + `index.ts` | `views/book-search/BookSearchView.tsx`           |
-| widgets  | `ui/ hooks/ model/` + 루트 container `.tsx`                  | `widgets/search-results/SearchResults.tsx`       |
+| widgets  | `ui/ hooks/ model/` + 루트 container `.tsx`                  | `widgets/app-header/AppHeader.tsx`               |
 | features | `ui/ hooks/ model/` + 루트 container `.tsx`                  | `features/search-books/hooks/use-book-search.ts` |
 | entities | `model/ api/ repository/ queries/ ui/`                       | `entities/book/repository/book-repository.ts`    |
 
-- 슬라이스 이름은 kebab-case. feature 는 동사-명사(`search-books`, `toggle-wishlist`).
+- 슬라이스 이름은 kebab-case. feature 는 동사-명사(`search-books`, `browse-search-results`, `toggle-wishlist`).
 - `ui/` 아래는 `PascalCase/PascalCase.tsx` 폴더 단위(`entities/book/ui/BookRow/BookRow.tsx`). 파일 하나에 컴포넌트 하나. **props 만 받는다**(§7).
 - widgets·features 슬라이스 루트의 `PascalCase.tsx` 는 앱 상태를 읽는 container 다(§7). `*ClientOnly.tsx` 도 여기 둔다.
 - `hooks/` 파일은 `use-*.ts`.
@@ -72,7 +73,7 @@ views 는 entity 를 import 한다 — `BookSearchView` 는 `bookQueries.search(
 
 | 폴더               | 내용                                                                                                                                                                                                                                                                                |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `shared/axios`     | `create-axios.ts`(axios.create 는 여기만, 카카오 에러 바디 → `AppError`), `kakao-axios.ts`(브라우저 인스턴스, baseURL `/api/proxy/kakao`, 브라우저 전용)                                                                                                                            |
+| `shared/axios`     | `create-axios.ts`(axios.create 는 여기만, 카카오 에러 바디 → `AppError`), `kakao-axios.ts`(브라우저 인스턴스, baseURL `/api/kakao`, 브라우저 전용)                                                                                                                                  |
 | `shared/error`     | `AppError`, `classifyError`, `kindFromStatus`                                                                                                                                                                                                                                       |
 | `shared/log`       | 로거(이 앱의 유일한 console 사용처)                                                                                                                                                                                                                                                 |
 | `shared/query`     | `getQueryClient`(기본값, 재시도 정책)                                                                                                                                                                                                                                               |
@@ -95,7 +96,7 @@ shared 는 도메인 단어(book, wishlist…)를 모른다. 도메인이 들어
 | `'use client'` 파일의 서버 모듈 import                    | `local/no-server-import-in-client`                                                                      | 〃                                        |
 | `src/server` 의 `server-only` 누락                        | `local/require-server-only`                                                                             | 〃                                        |
 | 파일 이름 = 컴포넌트 이름                                 | `local/component-matches-file-name`                                                                     | 〃                                        |
-| views 의 `'use client'`, default export, `'use server'`   | `no-restricted-syntax`                                                                                  | `eslint.config.mjs`                       |
+| default export, `'use server'`, 서버/브라우저 분기        | `no-restricted-syntax`                                                                                  | `eslint.config.mjs`                       |
 | `ui/` 의 조회·mutation 훅, entity queries·api·repository  | `no-restricted-syntax` (블록 `pure-ui`)                                                                 | `eslint.config.mjs`                       |
 | 폴더·파일 위치와 이름                                     | 스크립트                                                                                                | `scripts/check-structure.mjs`             |
 | 컴포넌트·파일 이름·TS·import 정렬                         | eslint(react, react-refresh, check-file, jsx-a11y, simple-import-sort, typescript-eslint)               | `eslint.config.mjs` — docs/conventions.md |
@@ -107,16 +108,17 @@ shared 는 도메인 단어(book, wishlist…)를 모른다. 도메인이 들어
 
 ## 5. 새 코드를 어디에 둘까
 
-1. 서버에서만 돌아야 하나(비밀 키, 업스트림 주소, 프록시) → `server/`
+1. 서버에서만 돌아야 하나(비밀 키, 카카오 주소, 프록시) → `server/`
 2. 도메인 데이터의 모양·조회·저장인가(책 스키마, 찜 목록 저장) → `entities/<domain>`
-3. 사용자가 하는 행동 하나인가(검색, 찜 토글) → `features/<verb-noun>`
-4. 여러 행동·데이터를 한 영역에 모으나(검색 결과 목록) → `widgets/<name>`
-5. 화면 하나의 배치인가 → `views/<screen>`
-6. 도메인을 모르는 도구인가 → `shared/`
+3. 사용자가 하는 행동 하나인가(검색, 결과 목록 보기, 찜 토글) → `features/<verb-noun>`
+4. 여러 화면이 그대로 쓰는 큰 독립 블록인가(헤더) → `widgets/<name>`
+5. 화면 하나의 배치, feature 끼리 잇기인가 → `views/<screen>`
+6. URL 을 읽어 서버에서 첫 데이터를 받나 → `app/<route>/page.tsx`
+7. 도메인을 모르는 도구인가 → `shared/`
 
 애매하면 아래 레이어에 두고, 두 번째 사용처가 생길 때 옮긴다. 미리 일반화하지 않는다.
 
-page.tsx 는 view 하나를 그린다(`searchParams` 는 view 에 그대로 넘긴다). lint 예외(`exceptions/page-reads-entities`)로 page.tsx 가 entity barrel 을 import 할 수는 있지만, 이 앱은 URL 읽기·prefetch 를 view 에 둔다.
+page.tsx 는 서버 쪽 조립만 한다: URL 읽기·첫 페이지 prefetch 후 `HydrationBoundary` 안에 view 하나를 그린다. 화면 배치·feature 조립은 view 에 둔다.
 
 ## 6. 빈 전달 레이어 금지
 
@@ -126,7 +128,7 @@ page.tsx 는 view 하나를 그린다(`searchParams` 는 view 에 그대로 넘�
 | --------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | repository + queries              | 엔드포인트가 있으면 **항상**. 호출 + zod 검증, 쿼리 키 관리 지점이라 생략하지 않는다 | `entities/book/repository`, `entities/book/queries`                                                                                                               |
 | feature 훅(유즈케이스 훅)         | 흐름 로직이 있을 때만: 중복 실행 방지, 여러 상태 조합, 정책 판단                     | `features/search-books/hooks/use-book-search.ts`(전체 검색·상세 검색 상호 배타, history `push` 고정), `use-search-history.ts`(저장 정책을 model 순수 함수에 위임) |
-| (만들지 않음) 단순 조회를 감싼 훅 | container 에서 `useSuspenseInfiniteQuery(bookQueries.search(filter))` 를 바로 쓴다   | `widgets/search-results/SearchResultList.tsx`                                                                                                                     |
+| (만들지 않음) 단순 조회를 감싼 훅 | container 에서 `useSuspenseInfiniteQuery(bookQueries.search(filter))` 를 바로 쓴다   | `features/browse-search-results/SearchResultList.tsx`                                                                                                             |
 
 ```ts
 // ✗ 만들지 않는다 — 인자를 그대로 넘길 뿐이다
@@ -145,7 +147,7 @@ const { data } = useSuspenseInfiniteQuery(bookQueries.search(filter))
 
 | 자리                                                           | 하는 일                                                                                                                               | 예                                                                                                   |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| container — views, widgets·features 슬라이스 루트 `<Name>.tsx` | `useSuspenseInfiniteQuery`·URL 상태 훅(`useBookSearch`)·`useStorageStore` 를 쓰고, 결과를 props 로 내려 준다                          | `widgets/search-results/SearchResultList.tsx`, `features/toggle-wishlist/WishlistToggle.tsx`         |
+| container — views, widgets·features 슬라이스 루트 `<Name>.tsx` | `useSuspenseInfiniteQuery`·URL 상태 훅(`useBookSearch`)·`useStorageStore` 를 쓰고, 결과를 props 로 내려 준다                          | `features/browse-search-results/SearchResultList.tsx`, `features/toggle-wishlist/WishlistToggle.tsx` |
 | `ui/<Name>/<Name>.tsx`                                         | props 로 그린다. UI 자신의 상태(팝오버 열림, 입력 중인 값)는 `useState` 로. 사용자 행동은 콜백 props(`onToggle`, `onSearch`)로 알린다 | `entities/book/ui/BookRow`(`wishlistSlot`), `features/toggle-wishlist/ui/HeartButton`, `shared/ui/*` |
 
 **이유.** 상태를 읽는 곳이 섹션마다 한 군데면, 화면 분기를 찾을 때 container 만 보면 된다. `ui/` 는 props 조합만으로 모든 상태를 그릴 수 있어 테스트·미리보기가 쉽다.

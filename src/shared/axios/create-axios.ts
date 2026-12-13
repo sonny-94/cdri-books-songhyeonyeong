@@ -1,7 +1,7 @@
 /**
  * axios 인스턴스를 만드는 곳은 이 파일뿐이다(eslint: axios.create 금지).
  * 업스트림은 카카오 Open API 하나다. 인스턴스는 둘:
- * - 브라우저: shared/axios/kakao-axios.ts — baseURL `/api/proxy/kakao`, 서버 프록시가 REST API 키를 붙인다.
+ * - 브라우저: shared/axios/kakao-axios.ts — baseURL `/api/kakao`, 서버 프록시가 REST API 키를 붙인다.
  * - 서버: src/server/kakao-api.ts — 카카오 주소로 직접, 서버 env 의 키를 헤더로 붙인다(첫 페이지 서버 렌더용).
  *
  * 카카오 응답은 봉투가 없다. 성공이면 바디가 그대로 data({ meta, documents })이고, 모양 검증은 repository 의 zod 가 한다.

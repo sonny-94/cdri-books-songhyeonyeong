@@ -17,7 +17,7 @@
 ## 설계
 
 - 화면/라우트:
-- entity·엔드포인트(카카오 등 업스트림 경로):
+- entity·엔드포인트(카카오 경로, `ALLOWED_PATHS`):
 - feature(사용자 행동)·widget:
 - 상태 위치(URL·localStorage·서버 캐시):
 - 로딩·에러·빈 상태:

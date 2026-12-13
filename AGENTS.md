@@ -38,18 +38,18 @@ Node ≥ 22(`.nvmrc`), pnpm 10.
 
 ```
 app → views → widgets → features → entities → shared
-         server  (app·views 만 import, server 는 shared 만 import)
+         server  (app 만 import, server 는 shared 만 import)
 ```
 
-| 레이어                  | 두는 것                                                                                                                    | 두지 않는 것                 |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| `app/`                  | 라우팅 파일(page, layout, error, not-found, route.ts…)만. view 하나를 그린다                                               | 화면 로직, 데이터 호출       |
-| `views/<screen>/`       | 화면 하나. **서버 컴포넌트**. 껍데기를 그리고 URL 을 읽어 첫 데이터를 prefetch, 영역을 배치한다(`book-search`, `wishlist`) | `'use client'`               |
-| `widgets/<name>/`       | 여러 feature·entity 를 조합한 화면 영역. 루트 `<Name>.tsx` = container(`search-results`, `wishlist-books`)                 | 다른 widget import           |
-| `features/<verb-noun>/` | 사용자 행동 하나. `ui/ hooks/ model/` + 루트 container `<Name>.tsx`(`search-books`, `toggle-wishlist`)                     | 다른 feature import          |
-| `entities/<domain>/`    | 도메인 데이터. `model/ api/ repository/ queries/ ui/`(`book`)                                                              | 상호작용, 다른 entity import |
-| `shared/`               | 도메인을 모르는 공용 코드(axios, error, log, query, hooks, lib, ui, providers)                                             | 도메인 용어                  |
-| `server/`               | 서버 전용(env, 카카오 인증 헤더, 프록시 upstream·upstreams, 서버 카카오 인스턴스). 모든 파일이 `import 'server-only'`      | 브라우저에서 쓰일 코드       |
+| 레이어                  | 두는 것                                                                                                                                                                                                     | 두지 않는 것                 |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `app/`                  | 라우팅 파일(page, layout, error, not-found, route.ts…)만. **서버 쪽 조립**: page 가 URL 을 읽어 첫 데이터를 prefetch 하고 `HydrationBoundary` 안에 view 하나를 그린다. layout 은 헤더(`AppHeader`)를 그린다 | 화면 로직                    |
+| `views/<screen>/`       | 화면 하나. **클라이언트 조립**(`'use client'`). 제목을 그리고 features 를 영역에 배치한다. feature 끼리 이어 줄 것(찜 버튼, 페이지 수 기록)은 slot·콜백 props 로 넘긴다(`book-search`, `wishlist`)          | `server` import              |
+| `widgets/<name>/`       | 여러 화면에서 그대로 쓰는 큰 독립 블록(헤더 같은). 지금은 `app-header` 하나                                                                                                                                 | 다른 widget import           |
+| `features/<verb-noun>/` | 사용자 행동 하나. `ui/ hooks/ model/` + 루트 container `<Name>.tsx`(`search-books`, `browse-search-results`, `browse-wishlist`, `toggle-wishlist`)                                                          | 다른 feature import          |
+| `entities/<domain>/`    | 도메인 데이터. `model/ api/ repository/ queries/ ui/`(`book`)                                                                                                                                               | 상호작용, 다른 entity import |
+| `shared/`               | 도메인을 모르는 공용 코드(axios, error, log, query, hooks, lib, ui, providers)                                                                                                                              | 도메인 용어                  |
+| `server/`               | 서버 전용(env, 카카오 인증 헤더, 카카오 프록시 `kakao-proxy`, 서버 카카오 인스턴스). 모든 파일이 `import 'server-only'`                                                                                     | 브라우저에서 쓰일 코드       |
 
 - 슬라이스 밖에서는 **barrel(`index.ts`)로만** import 한다. 이유: 내부 파일 경로에 기대면 슬라이스 안을 고칠 때 밖이 깨진다.
 - 상대 경로로 슬라이스 밖을 가리키지 않는다. 이유: alias 규칙을 우회하는 가장 흔한 길이다.
@@ -57,36 +57,36 @@ app → views → widgets → features → entities → shared
 
 ## 데이터 흐름
 
-업스트림은 카카오 Open API 하나다. 검색 결과 **첫 페이지는 서버가 카카오를 직접** 불러 HTML 에 넣고, 다음 페이지·새 검색은 **브라우저 → 프록시**로 받는다(docs/data-flow.md).
+외부 API 는 카카오 Open API 하나다. 검색 결과 **첫 페이지는 서버가 카카오를 직접** 불러 HTML 에 넣고, 다음 페이지·새 검색은 **브라우저 → 프록시**로 받는다(docs/data-flow.md).
 
 ```
-서버(첫 페이지)  views/book-search/BookSearchView   URL → parseBookSearchParams → toBookSearchFilter
+서버(첫 페이지)  app/page.tsx                       URL → parseBookSearchParams → toBookSearchFilter
                                                      fetchInfiniteQuery(bookQueries.search(filter, getServerKakaoApi()))
                  src/server/kakao-api.ts             KAKAO_API_BASE_URL 로 직접, getKakaoHeaders() 를 헤더로
-                 성공 → <HydrationBoundary><SearchResults/>, 실패 → 던짐 → app/error.tsx
-브라우저(이후)   → /api/proxy/kakao/v3/search/book   app/api/proxy/[upstream]/[...path]/route.ts
-                 → src/server/upstream.ts            허용 목록(server/upstreams.ts) 확인, Authorization: KakaoAK <키> 를 붙여 전달
+                 성공 → <HydrationBoundary><BookSearchView/>, 실패 → 던짐 → app/error.tsx
+브라우저(이후)   → /api/kakao/v3/search/book         app/api/kakao/[...path]/route.ts (GET 만)
+                 → src/server/kakao-proxy.ts         허용 경로(ALLOWED_PATHS) 확인, Authorization: KakaoAK <키> 를 붙여 전달
 shared/axios/create-axios.ts                 axios.create 는 여기서만. 카카오 에러 바디 → AppError 인터셉터(성공 바디는 그대로)
-shared/axios/kakao-axios.ts                  브라우저 인스턴스. baseURL /api/proxy/kakao(브라우저 전용)
+shared/axios/kakao-axios.ts                  브라우저 인스턴스. baseURL /api/kakao(브라우저 전용)
 entities/book/api                            bookApi.search(params, http = kakaoAxios). URL·메서드·파라미터만, 반환 unknown
 entities/book/repository                     요청 zod 검증 → api → 응답 zod 검증 → 도메인 타입(Book)
 entities/book/queries                        bookKeys + bookQueries.search(filter, http?) (서버·브라우저 같은 키)
-widgets/search-results                       useSuspenseInfiniteQuery(bookQueries.search(filter))
+features/browse-search-results               useSuspenseInfiniteQuery(bookQueries.search(filter))
 ```
 
 - **REST API 키는 서버 env 에만.** `KAKAO_REST_API_KEY` 는 `src/server/env.ts` 가 읽고, 헤더는 `src/server/auth.ts` 의 `getKakaoHeaders()` 한 곳에서 만들어 프록시와 서버 인스턴스가 쓴다. `NEXT_PUBLIC_` 에 넣지 않는다. 이유: 브라우저 번들·요청에 키가 나가지 않게. 프록시가 있는 이유가 이것이고, 서버는 키를 가지고 있어 카카오를 직접 부른다.
 - **카카오 인스턴스는 둘이다.** 브라우저는 `kakaoAxios`(프록시 경유, 기본값), 서버는 `getServerKakaoApi()`(`src/server/kakao-api.ts`) 를 `bookQueries.search(filter, http)` 에 넘긴다. `kakaoAxios` 는 상대 경로라 브라우저 전용이다. 이유: 같은 api·repository·queries·쿼리 키를 양쪽이 그대로 쓴다.
-- **서버 첫 페이지 실패는 던진다.** view 는 `fetchInfiniteQuery` 로 받고, 실패하면 그대로 던져 `app/error.tsx` 가 보여 준다(따로 폴백 분기를 두지 않는다). 찜 목록은 브라우저 저장소에만 있어 `WishlistBooksClientOnly` 로 브라우저에서 처음 그린다. `useIsClient`·`useCanRender*` 같은 렌더 게이트로 흉내 내지 않는다(lint).
+- **서버 첫 페이지 실패는 던진다.** `app/page.tsx` 는 `fetchInfiniteQuery` 로 받고, 실패하면 그대로 던져 `app/error.tsx` 가 보여 준다(따로 폴백 분기를 두지 않는다). 찜 목록은 브라우저 저장소에만 있어 `BrowseWishlistClientOnly` 로 브라우저에서 처음 그린다. `useIsClient`·`useCanRender*` 같은 렌더 게이트로 흉내 내지 않는다(lint).
 - **서버에서 자기 자신의 `/api` 를 HTTP 로 부르지 않는다.** 요청 헤더(`x-forwarded-*`)로 주소를 만들면 SSRF 가 된다(lint).
-- axios 는 `shared/axios`·`shared/error` 밖에서 import 하지 않는다. 인스턴스(`shared/axios/*-axios`)는 `entities/*/api` 에서만 import 한다(lint). `createAxios`·`Api` 타입은 다른 곳(`server/kakao-api.ts`, repository·queries 의 `http` 인자)에서도 쓴다. `fetch` 는 `src/server/upstream.ts` 에서만(lint).
+- axios 는 `shared/axios`·`shared/error` 밖에서 import 하지 않는다. 인스턴스(`shared/axios/*-axios`)는 `entities/*/api` 에서만 import 한다(lint). `createAxios`·`Api` 타입은 다른 곳(`server/kakao-api.ts`, repository·queries 의 `http` 인자)에서도 쓴다. `fetch` 는 `src/server/kakao-proxy.ts` 에서만(lint).
 - 인터셉터는 분류만 한다. 토스트는 없다. 실패는 `SectionErrorBoundary` 가 화면에 보이고, 로그는 `shared/log` 로 남긴다.
 - 카카오 성공 바디는 그대로 통과하고, 에러 바디(`{ errorType, message }`)만 응답 인터셉터가 `AppError`(code = `errorType`, kind = 상태 코드)로 바꾼다. 봉투 어댑터는 없다. repository 는 요청과 응답을 **zod 로 검증**한다. 화면은 검증된 타입만 받는다.
 - 쿼리 키 뿌리는 entity 의 `xKeys`(`bookKeys`)에만 둔다.
-- `useQuery`·`useInfiniteQuery` 대신 `useSuspenseQuery`·`useSuspenseInfiniteQuery`(lint). 로딩은 `<Suspense>`, 실패는 `SectionErrorBoundary`. 검색 조건이 바뀌면 `useDeferredValue` 로 새 결과가 올 때까지 이전 결과를 유지한다(`SearchResults`).
+- `useQuery`·`useInfiniteQuery` 대신 `useSuspenseQuery`·`useSuspenseInfiniteQuery`(lint). 로딩은 `<Suspense>`, 실패는 `SectionErrorBoundary`. 검색 조건이 바뀌면 `useDeferredValue` 로 새 결과가 올 때까지 이전 결과를 유지한다(`BrowseSearchResults`).
 - QueryClient 는 `getQueryClient()`(서버: 요청마다 React `cache`, 브라우저: 탭마다 하나). 기본값 staleTime 60초, 창 포커스 재요청 없음, 다시 보내 나아질 실패만 1회 재시도. `dehydrate` 는 기본값(성공한 쿼리만).
 - URL 상태는 **nuqs** 로만. parser 는 feature `model/` 에 하나(`features/search-books/model/search-params.ts` 의 `bookSearchParsers`). 서버는 같은 parser 로 만든 `parseBookSearchParams`(nuqs `createLoader`), 서버·클라이언트 모두 `toBookSearchFilter` 로 검색 조건을 만든다. `window.history` 를 직접 만지지 않는다(lint).
 - 브라우저 저장값(찜 목록, 검색 기록)은 `shared/lib/storage-store.ts` 의 `createStorageStore`(localStorage + zod 검증)로 만들고 `useStorageStore` 로 구독한다. 저장 정책(찜 토글, 검색 기록 최대 개수·중복 제거)은 entity·feature `model/` 의 순수 함수로 두고 단위 테스트한다(`toggleWishlist`, `addSearchHistory`).
-- 환경 변수는 `src/server/env.ts`(서버 전용) 한 곳에서만 읽는다(zod 검증, lint). `typeof window` 로 갈라지는 분기는 공용 코드에서 금지 — 예외는 환경 경계 파일 2곳(`shared/log`, `query-client.ts`).
+- 환경 변수는 `src/server/env.ts`(서버 전용) 한 곳에서만 읽는다(zod 검증, lint). `typeof window` 로 갈라지는 분기는 views·widgets·features·entities·shared 에서 금지 — 예외는 환경 경계 파일 2곳(`shared/log`, `query-client.ts`).
 - **빈 전달 레이어를 만들지 않는다.** feature 훅은 정책이 있을 때만 만든다 — 예: `use-book-search.ts` 는 전체 검색과 상세 검색(제목·저자명·출판사)이 동시에 걸리지 않게 하고 history 정책(`push`)을 고정한다. 단순 조회는 container 에서 `useSuspenseInfiniteQuery(bookQueries.search(filter))` 를 바로 쓴다. 인자를 그대로 넘기기만 하는 훅·함수·파일은 만들지 않는다. 반대로 엔드포인트가 있으면 repository(호출 + zod 검증)와 queries(키·queryOptions)는 **항상** 둔다.
 - **Pure UI**: 화면을 가르는 앱 상태(서버 데이터, URL 상태, 저장값)는 container(views, widgets·features 슬라이스 루트 `<Name>.tsx`)에서만 읽는다. `ui/` 컴포넌트(`BookRow`, `HeartButton`, `SearchBar`, `DetailSearchPopover`)는 props 만 받고, 자기 상태(열림·입력값)만 `useState`, 사용자 행동은 콜백 props·slot 으로 알린다. `ui/` 의 조회·mutation 훅과 entity queries·api·repository import 는 lint 가 막는다.
 
@@ -101,7 +101,7 @@ widgets/search-results                       useSuspenseInfiniteQuery(bookQuerie
 - `.tsx` 하나에 컴포넌트 하나(보조 컴포넌트도 같은 폴더의 별도 파일). `.tsx` 는 컴포넌트만 export — 상수·훅·store 는 `.ts`.
 - `ui/`·`views/`·슬라이스 루트 container 의 `.tsx` 는 PascalCase, 파일 이름 = export 하는 컴포넌트 이름. `.ts` 와 슬라이스 폴더는 kebab-case.
 - named export 만(Next 특수 파일만 default). `any`·`@ts-ignore` 금지. `import type`. 처리하지 않은 promise 금지. union switch 는 빠짐없이.
-- **이름**: 함수는 동사 + 대상 + 실패 동작(`getServerEnv`, `forwardToUpstream`, `toggleWishlist`, `createStorageStore`). `load`·`handle`·`process`·`make` 같은 모호한 동사와 `Data`·`Info`·`Util` 접미사는 lint 가 막는다. 표: docs/conventions.md §5.
+- **이름**: 함수는 동사 + 대상 + 실패 동작(`getServerEnv`, `forwardToKakao`, `toggleWishlist`, `createStorageStore`). `load`·`handle`·`process`·`make` 같은 모호한 동사와 `Data`·`Info`·`Util` 접미사는 lint 가 막는다. 표: docs/conventions.md §5.
 - 스타일은 Tailwind 4 + `design-tokens/`(theme.css 의 토큰, component.css 의 `typo-*` 클래스). 변형은 cva, 클래스 합치기는 `shared/lib/cn.ts` 의 `cn`.
 - 드롭다운·팝업·펼침처럼 키보드·포커스·바깥 클릭을 다뤄야 하는 UI 는 직접 짜지 않고 Radix(Select, Popover, Collapsible, Slot)를 `shared/ui` 에서 감싸 쓴다. 이유: 접근성 동작을 다시 구현하면 빠뜨리기 쉽다. 예외: 최근 검색어는 Radix 에 combobox 가 없어 WAI-ARIA combobox 패턴(`aria-activedescendant`, ↑↓·Enter·Esc)으로 `SearchBar` 에 직접 둔다.
 - 접근성은 jsx-a11y recommended. import 순서는 simple-import-sort(`eslint --fix`).

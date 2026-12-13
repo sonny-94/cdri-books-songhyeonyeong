@@ -31,7 +31,9 @@ export function useBookSearch() {
 
   /** 이어 받은 페이지 수를 URL 에 남긴다(기록은 바꾸지 않고 replace). 1 이면 지운다 */
   const setLoadedPages = useCallback(
-    (count: number) => setParams({ page: count > 1 ? count : null }, { history: 'replace' }),
+    (count: number) => {
+      void setParams({ page: count > 1 ? count : null }, { history: 'replace' })
+    },
     [setParams],
   )
 

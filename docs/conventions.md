@@ -64,12 +64,12 @@ lint 가 막는 것은 아래 표의 금지 항목이고(`no-restricted-syntax`,
 | `create`                        | 새 객체를 만든다(`make`·`build` 대신 하나로)                                   | `createAxios`, `createStorageStore`                 |
 | `to` / `from`                   | 변환한다                                                                       | `toErrorFields`, `kindFromStatus`                   |
 | `add` / `remove` / `toggle`     | 목록을 바꾼 새 배열을 돌려준다(원본 불변)                                      | `addSearchHistory`, `toggleWishlist`                |
-| `is` / `has` / `can` / `should` | boolean                                                                        | `isAppError`, `isProxiedUpstream`, `isWishlisted`   |
+| `is` / `has` / `can` / `should` | boolean                                                                        | `isAppError`, `isWishlisted`                        |
 | `use`                           | React 훅. 뒤에 행동이나 대상                                                   | `useBookSearch`, `useSearchHistory`                 |
-| 행동 동사                       | 상태를 바꾼다·전달한다                                                         | `forwardToUpstream`, `wishlistStore.set`            |
+| 행동 동사                       | 상태를 바꾼다·전달한다                                                         | `forwardToKakao`, `wishlistStore.set`               |
 
 - **실패 동작은 이름에 적는다**: 없으면 404 → `…OrNotFound`, 던진다 → `…OrThrow`, null → `…OrNull`. 예: `getBookOrNotFound`(없으면 `notFound()`). 기본(접미사 없음)은 "실패하면 에러를 던진다".
-- **금지 동사(lint)**: `load`, `handle`, `process`, `manage`, `do`, `perform`, `execute`, `run`, `make`. 실제로 하는 일(가져오기? 파싱? 전달?)로 바꾼다. 예: `loadSearchParams` → `parseSearchParams`, 프록시 route 의 `handle` → `forwardToUpstream`.
+- **금지 동사(lint)**: `load`, `handle`, `process`, `manage`, `do`, `perform`, `execute`, `run`, `make`. 실제로 하는 일(가져오기? 파싱? 전달?)로 바꾼다. 예: `loadSearchParams` → `parseSearchParams`, 프록시 route 의 `handle` → `forwardToKakao`.
 - 함수 이름에 명사만 쓰지 않는다: `serverEnv()` → `getServerEnv()`, `kakaoHeaders()` → `getKakaoHeaders()`.
 - 같은 일에는 같은 동사를 쓴다. 저장소 안에서 `create` 와 `make` 를 섞지 않는다.
 
@@ -82,5 +82,5 @@ lint 가 막는 것은 아래 표의 금지 항목이고(`no-restricted-syntax`,
 
 ### 컴포넌트·파일
 
-- 컴포넌트는 화면에서의 역할을 말하는 명사(PascalCase): `SearchResultList`, `WishlistToggle`, `WishlistBooksClientOnly`. 파일 이름 = 컴포넌트 이름(lint).
+- 컴포넌트는 화면에서의 역할을 말하는 명사(PascalCase): `SearchResultList`, `WishlistToggle`, `BrowseWishlistClientOnly`. 파일 이름 = 컴포넌트 이름(lint).
 - `.ts` 파일 이름은 주된 export 의 kebab-case: `book-repository.ts` → `bookRepository`, `use-book-search.ts` → `useBookSearch`.

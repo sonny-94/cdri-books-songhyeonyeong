@@ -5,7 +5,7 @@ const APP_PORT = 3100
 /**
  * e2e 는 운영 빌드(next build && next start)로 돈다.
  * - hydrate 시점이 실제와 같다. dev 서버는 첫 컴파일이 느려 hydrate 전에 클릭이 들어가는 등 실제와 다른 경쟁이 생긴다.
- * - 브라우저의 /api/proxy/kakao 요청은 테스트가 page.route 로 가로채 고정 응답을 준다. 실제 REST API 키 없이 돈다(더미 값).
+ * - 브라우저의 /api/kakao 요청은 테스트가 page.route 로 가로채 고정 응답을 준다. 실제 REST API 키 없이 돈다(더미 값).
  * - ?q 로 바로 열면 서버가 더미 키로 카카오를 불러 실패한다(app/error.tsx). 검색 시나리오는 / 에서 검색어를 입력해 시작한다.
  */
 export default defineConfig({

@@ -1,0 +1,1 @@
+export { BrowseWishlistClientOnly } from './BrowseWishlistClientOnly'

@@ -11,6 +11,6 @@ import { getServerEnv } from './env'
  * env 를 첫 호출 때 읽도록 함수로 감싼다 — 빌드(next build) 때는 env 가 없어도 된다.
  */
 export function getServerKakaoApi(): Api {
-  const { baseURL, timeoutMs } = getServerEnv().upstreams.kakao
+  const { baseURL, timeoutMs } = getServerEnv().kakao
   return createAxios({ baseURL, timeoutMs, headers: getKakaoHeaders() })
 }

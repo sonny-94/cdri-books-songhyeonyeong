@@ -25,8 +25,8 @@ const SRC = path.join(import.meta.dirname, 'src')
 const LAYERS = ['app', 'views', 'widgets', 'features', 'entities', 'shared']
 const SLICED = ['views', 'widgets', 'features', 'entities']
 const ALLOWED = {
-  app: ['views', 'shared', 'server'],
-  views: ['widgets', 'features', 'entities', 'shared', 'server'],
+  app: ['views', 'widgets', 'features', 'entities', 'shared', 'server'],
+  views: ['widgets', 'features', 'entities', 'shared'],
   widgets: ['features', 'entities', 'shared'],
   features: ['entities', 'shared'],
   entities: ['shared'],
@@ -66,14 +66,8 @@ const MSG = {
 /** 아직 폴더가 없는 슬라이스(새로 만드는 중인 파일)용 표식 — 같은 레이어의 어떤 슬라이스도 import 하지 않는다. */
 const ANY_SLICE = Symbol('any-slice')
 
-function restrictedImports(
-  layer,
-  slice,
-  { allowAxios = false, allowInstances = false, extraAllowed = [] } = {},
-) {
-  const denied = ALL.filter(
-    (l) => l !== layer && !ALLOWED[layer].includes(l) && !extraAllowed.includes(l),
-  )
+function restrictedImports(layer, slice, { allowAxios = false, allowInstances = false } = {}) {
+  const denied = ALL.filter((l) => l !== layer && !ALLOWED[layer].includes(l))
   const patterns = []
   if (!allowInstances) {
     patterns.push({
@@ -115,11 +109,6 @@ const SYNTAX = {
     message:
       "Server Function('use server')은 쓰지 않는다. 데이터 변경은 entities 의 api → 업스트림 API 로 한다.",
   },
-  useClientInView: {
-    selector: "ExpressionStatement[directive='use client']",
-    message:
-      'views 는 서버 컴포넌트다. 상호작용은 widgets/features 의 클라이언트 컴포넌트로 내린다.',
-  },
   defaultExport: {
     selector: 'ExportDefaultDeclaration',
     message:
@@ -139,7 +128,7 @@ const SYNTAX = {
   forwardedHeader: {
     selector: 'Literal[value=/^x-forwarded-/i]',
     message:
-      '요청 헤더(x-forwarded-*)로 URL 을 만들지 않는다. 위조 가능한 값이라 SSRF 가 된다. 업스트림 주소는 server/env 에서 온다.',
+      '요청 헤더(x-forwarded-*)로 URL 을 만들지 않는다. 위조 가능한 값이라 SSRF 가 된다. 카카오 주소는 server/env 에서 온다.',
   },
   windowHistory: {
     selector: "MemberExpression[object.name=/^(window|globalThis|self)$/][property.name='history']",
@@ -206,7 +195,7 @@ const SYNTAX = {
     selector:
       ":matches(UnaryExpression[operator='typeof'][argument.name=/^(window|document)$/], ImportSpecifier[imported.name='isServer'])",
     message:
-      '공용 코드(widgets·features·entities·shared)에서 서버/브라우저 분기(typeof window, isServer)를 하지 않는다. 서버 일은 src/server·view, 브라우저 일은 클라이언트 컴포넌트·effect 로 나눈다. 환경 경계 파일 2곳만 예외(eslint.config.mjs ENV_BOUNDARY_FILES).',
+      '공용 코드(views·widgets·features·entities·shared)에서 서버/브라우저 분기(typeof window, isServer)를 하지 않는다. 서버 일은 src/server·app/page.tsx, 브라우저 일은 클라이언트 컴포넌트·effect 로 나눈다. 환경 경계 파일 2곳만 예외(eslint.config.mjs ENV_BOUNDARY_FILES).',
   },
   // 명명 규칙(docs/conventions.md §5): 함수 이름은 하는 일을 드러내는 동사 + 대상. 모호한 동사·접미사는 쓰지 않는다.
   vagueVerbName: {
@@ -226,7 +215,7 @@ const SYNTAX = {
     selector:
       'ImportSpecifier[imported.name=/^use(Suspense)?(Query|Queries|InfiniteQuery|Mutation)$/]',
     message:
-      'ui/ 컴포넌트는 props 만 받는다. 조회·mutation 은 슬라이스 루트의 container(widgets/<name>/<Name>.tsx, features/<name>/<Name>.tsx)에서 하고 결과를 props 로, 사용자 행동은 콜백 props 로 넘긴다(docs/architecture.md §Pure UI).',
+      'ui/ 컴포넌트는 props 만 받는다. 조회·mutation 은 슬라이스 루트의 container(views/<screen>/<Screen>View.tsx, features/<name>/<Name>.tsx)에서 하고 결과를 props 로, 사용자 행동은 콜백 props 로 넘긴다(docs/architecture.md §Pure UI).',
   },
   pureUiEntityData: {
     selector:
@@ -249,7 +238,6 @@ const SYNTAX = {
 function restrictedSyntax({
   defaultExport = false,
   processEnv = false,
-  useClient = true,
   axiosCreate = false,
   envBranch = false,
   pureUi = false,
@@ -278,13 +266,12 @@ function restrictedSyntax({
   if (pureUi) list.push(SYNTAX.pureUiQueryHook, SYNTAX.pureUiEntityData)
   if (!defaultExport) list.push(SYNTAX.defaultExport)
   if (!processEnv) list.push(SYNTAX.processEnv, SYNTAX.processEnvWhole)
-  if (!useClient) list.push(SYNTAX.useClientInView)
   return ['error', ...list]
 }
 
 // 레이어·슬라이스별 블록
-// 서버/브라우저 분기를 금지하는 레이어(공용 코드). app·views·server 는 실행 환경이 정해져 있어 해당 없다.
-const ENV_NEUTRAL_LAYERS = ['widgets', 'features', 'entities', 'shared']
+// 서버/브라우저 분기를 금지하는 레이어(공용 코드). app·server 는 서버로 실행 환경이 정해져 있어 해당 없다.
+const ENV_NEUTRAL_LAYERS = ['views', 'widgets', 'features', 'entities', 'shared']
 // 설계상 환경 경계인 파일. 여기만 typeof window / isServer 를 쓴다. 늘리려면 docs/rules.md 에 이유를 적는다.
 const ENV_BOUNDARY_FILES = [
   'src/shared/log/index.ts', // 서버는 JSON 한 줄, 브라우저는 console
@@ -293,7 +280,6 @@ const ENV_BOUNDARY_FILES = [
 
 const layerBlocks = ALL.flatMap((layer) => {
   const syntax = restrictedSyntax({
-    useClient: layer !== 'views',
     envBranch: ENV_NEUTRAL_LAYERS.includes(layer),
   })
   if (!SLICED.includes(layer)) {
@@ -501,7 +487,7 @@ export default defineConfig([
         {
           name: 'fetch',
           message:
-            'fetch 는 src/server/upstream.ts(프록시 전달)에서만 쓴다. 데이터 호출은 entities/<domain>/api 가 도메인 인스턴스(shared/axios)로 한다.',
+            'fetch 는 src/server/kakao-proxy.ts(프록시 전달)에서만 쓴다. 데이터 호출은 entities/<domain>/api 가 도메인 인스턴스(shared/axios)로 한다.',
         },
         { name: 'history', message: SYNTAX.windowHistory.message },
       ],
@@ -524,15 +510,6 @@ export default defineConfig([
     name: 'exceptions/next-special-files',
     files: [`src/app/**/${NEXT_SPECIAL_FILES}.tsx`],
     rules: { 'no-restricted-syntax': restrictedSyntax({ defaultExport: true }) },
-  },
-  {
-    // 작고 읽기 전용인 화면은 page.tsx 에서 바로 그려도 된다 — entity(barrel)의 queries 를 import 할 수 있다.
-    // widgets·features 는 여전히 금지(상호작용이 생기면 views 로 분리).
-    name: 'exceptions/page-reads-entities',
-    files: ['src/app/**/page.tsx'],
-    rules: {
-      'no-restricted-imports': restrictedImports('app', undefined, { extraAllowed: ['entities'] }),
-    },
   },
   {
     name: 'exceptions/env',
@@ -561,7 +538,7 @@ export default defineConfig([
   },
   {
     name: 'exceptions/fetch-owner',
-    files: ['src/server/upstream.ts'],
+    files: ['src/server/kakao-proxy.ts'],
     rules: {
       'no-restricted-globals': [
         'error',

@@ -21,7 +21,7 @@ model: sonnet
 - 에러를 삼키는 `catch {}`, 실패를 숨기는 기본값(`?? []`, `|| 0`)이 생기지 않았나.
 - 새 `WORKAROUND(...)` 에 실제 이슈 링크와 제거 조건이 있나. 정석 방법이 정말 없나(`node_modules/next/dist/docs/` 확인).
 - 테스트 기대값을 현재 동작에 맞춰 바꾸지 않았나. 새 테스트가 버그 동작을 사양으로 굳히지 않았나. 테스트 이름이 무엇이 깨졌는지 말하나.
-- 새 엔드포인트가 스키마·api·repository·쿼리 키·프록시 허용 목록(`src/server/upstreams.ts`)과 짝이 맞나.
+- 새 엔드포인트가 스키마·api·repository·쿼리 키·프록시 허용 경로(`src/server/kakao-proxy.ts` 의 `ALLOWED_PATHS`)과 짝이 맞나.
 - 카카오 REST API 키·서버 env 가 브라우저 코드·`NEXT_PUBLIC_`·로그로 새지 않나. 서버 코드가 브라우저 인스턴스 `kakaoAxios`(기본값)를 쓰지 않고 `getServerKakaoApi()` 를 넘기나. 서버 첫 페이지 실패를 삼키지 않고 던지나(폴백 분기를 만들지 않나). localStorage 영역이 `ClientOnly`(`ssr:false`) 밖에서 서버 렌더되지 않나.
 - 이름이 하는 일과 실패 동작을 드러내나(docs/conventions.md — 동사 + 대상 + OrNotFound/OrThrow/OrNull, 함수 이름이 명사가 아닌가, 같은 일에 다른 동사를 섞지 않았나).
 - 문서(`AGENTS.md`, `docs/`, `context/`, `.claude/`)가 코드와 같은가.

@@ -43,40 +43,41 @@ pnpm build && pnpm start
 ```
 design-tokens/          피그마 스타일을 옮긴 Tailwind 토큰(@theme)과 typo-* 타이포그래피 클래스
 src/
-├─ app/                 라우트(/, /wishlist)와 카카오 프록시 라우트(api/proxy/[upstream]/[...path])
-├─ views/               화면 조립(서버 컴포넌트): book-search, wishlist
-├─ widgets/             화면 영역: app-header, search-results, wishlist-books
-├─ features/            사용자 행동: search-books(검색창·검색 기록·상세 검색), toggle-wishlist(찜)
+├─ app/                 라우트(/, /wishlist), 서버 첫 페이지 prefetch, 카카오 프록시 라우트(api/kakao/[...path])
+├─ views/               화면 조립(클라이언트, features 를 배치): book-search, wishlist
+├─ widgets/             여러 화면이 같이 쓰는 블록: app-header
+├─ features/            사용자 행동: search-books(검색창·검색 기록·상세 검색), browse-search-results(결과 목록),
+│                       browse-wishlist(찜 목록), toggle-wishlist(찜)
 ├─ entities/book/       책 도메인: api → repository(zod) → queries, 찜 저장소, BookRow UI
 ├─ shared/              axios 인스턴스·에러 분류·로그·QueryClient·localStorage 저장소·공용 UI(Button, Select …)
-└─ server/              서버 전용: 환경 변수 검증, 업스트림 허용 목록, 프록시 전달, 서버용 카카오 인스턴스
+└─ server/              서버 전용: 환경 변수 검증, 카카오 프록시(허용 경로), 서버용 카카오 인스턴스
 ```
 
 ### 데이터 흐름
 
 ```
 첫 페이지(서버 렌더)
-  /?q=… ─▶ BookSearchView(서버) ─ URL 파싱 ─ fetchInfiniteQuery
+  /?q=… ─▶ app/page.tsx(서버) ─ URL 파싱 ─ fetchInfiniteQuery
               getServerKakaoApi() ── Authorization: KakaoAK <키> ──▶ dapi.kakao.com
               성공 → 결과를 HTML 로 그리고 캐시를 HydrationBoundary 로 브라우저에 넘김
               실패 → 에러를 던져 app/error.tsx
 
 다음 페이지·새 검색(브라우저)                         서버(Next route handler)
-kakaoAxios ── GET /api/proxy/kakao/v3/search/book ──▶ 허용 목록 검사 → Authorization: KakaoAK <키> → dapi.kakao.com
+kakaoAxios ── GET /api/kakao/v3/search/book ──▶ 허용 경로 검사 → Authorization: KakaoAK <키> → dapi.kakao.com
 
 공통 경로(인스턴스만 인자로 바꿔 끼움)
 entities/book/api      bookApi.search(params, http) — 응답을 unknown 으로 받음
 entities/book/repository  zod 로 검증하고 화면용 Book 으로 변환(id·할인가 정규화)
 entities/book/queries  infiniteQueryOptions(10개씩, 최대 50페이지) — 서버·브라우저 같은 쿼리 키
-widgets/search-results useSuspenseInfiniteQuery → BookRow 목록
+features/browse-search-results  useSuspenseInfiniteQuery → BookRow 목록
 ```
 
-- **API 키 보호**: 브라우저는 키를 모릅니다. 같은 origin 의 프록시(`src/server/upstream.ts`)가 서버 환경 변수의 키를 붙여 카카오로 전달하고, 허용한 경로(`GET /v3/search/book`)만 통과시킵니다.
+- **API 키 보호**: 브라우저는 키를 모릅니다. 같은 origin 의 프록시(`src/server/kakao-proxy.ts`)가 서버 환경 변수의 키를 붙여 카카오로 전달하고, 허용한 경로(`GET /v3/search/book`)만 통과시킵니다.
 - **카카오 인스턴스 둘**: 브라우저용 `kakaoAxios`(프록시 경유)와 서버용 `getServerKakaoApi()`(카카오 직접, `server-only`)는 같은 `createAxios` 로 만들어 에러 변환이 같고 주소·키만 다릅니다. 서버는 키를 가지고 있으니 자기 `/api` 를 다시 부르지 않고 카카오로 바로 갑니다.
 - **응답 검증**: 외부 API 응답은 `zod` 스키마로 검증한 뒤에만 화면에 쓰입니다(`src/entities/book/model/book.ts`). 모양이 다르면 에러 경계가 받습니다.
 - **로딩·에러**: `Suspense` 와 영역별 `SectionErrorBoundary` 가 맡습니다. 검색 실패는 결과 영역만 실패 화면으로 바뀌고 "다시 시도"할 수 있습니다.
-- **첫 페이지 서버 렌더**: 검색어가 있는 URL 로 들어오면 서버가 첫 페이지(10건)를 받아 HTML 에 넣습니다. 브라우저는 같은 쿼리 키로 이어받아 다시 요청하지 않고, 다음 페이지부터 프록시로 받습니다. 서버 요청이 실패하면 실패를 넘기지 않고 결과 영역만 브라우저가 다시 받습니다.
-- **찜 목록**: 브라우저 저장소에만 있는 데이터라 `next/dynamic(ssr: false)`(`WishlistBooksClientOnly`)로 브라우저에서 처음 그립니다.
+- **첫 페이지 서버 렌더**: 검색어가 있는 URL 로 들어오면 서버가 첫 페이지(10건)를 받아 HTML 에 넣습니다. 브라우저는 같은 쿼리 키로 이어받아 다시 요청하지 않고, 다음 페이지부터 프록시로 받습니다. 서버 요청이 실패하면 에러를 던져 에러 화면(`app/error.tsx`)이 받습니다.
+- **찜 목록**: 브라우저 저장소에만 있는 데이터라 `next/dynamic(ssr: false)`(`BrowseWishlistClientOnly`)로 브라우저에서 처음 그립니다.
 
 ### 주요 파일
 
@@ -90,7 +91,7 @@ widgets/search-results useSuspenseInfiniteQuery → BookRow 목록
 | `src/entities/book/ui/BookRow/BookRow.tsx`           | 결과 한 줄과 상세보기 펼침(원가·할인가, 구매하기)                  |
 | `src/shared/ui/InfiniteScrollTrigger`                | IntersectionObserver 로 목록 끝에서 다음 페이지 요청               |
 | `src/shared/ui/VirtualList`                          | 창 스크롤 가상 목록, 새로고침 때 보던 줄로 복원                    |
-| `src/server/upstream.ts`, `upstreams.ts`, `env.ts`   | 프록시 전달·허용 목록·환경 변수 검증(시간 초과 504, 연결 실패 502) |
+| `src/server/kakao-proxy.ts`, `env.ts`                | 프록시 전달·허용 경로·환경 변수 검증(시간 초과 504, 연결 실패 502) |
 | `src/server/kakao-api.ts`                            | 서버에서 카카오를 직접 부르는 인스턴스(첫 페이지 서버 렌더용)      |
 
 ## 라이브러리 선택 이유

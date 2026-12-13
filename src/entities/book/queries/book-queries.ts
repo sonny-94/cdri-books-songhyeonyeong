@@ -17,7 +17,7 @@ const bookKeys = {
 export const bookQueries = {
   /**
    * 검색 결과 무한 스크롤. 페이지당 10개, 마지막 페이지(is_end)나 API 상한(50)에서 멈춘다.
-   * http: 서버 렌더에서 첫 페이지를 받을 때만 서버 인스턴스를 넘긴다(views 의 prefetch). 브라우저는 생략 — 프록시 경유.
+   * http: 서버 렌더에서 첫 페이지를 받을 때만 서버 인스턴스를 넘긴다(app/page.tsx 의 prefetch). 브라우저는 생략 — 프록시 경유.
    * 키가 같아 서버가 받은 첫 페이지를 브라우저가 이어받고, 다음 페이지부터는 브라우저가 받는다.
    */
   search: (filter: BookSearchFilter, http?: Api) =>

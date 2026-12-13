@@ -20,15 +20,15 @@
 
 ## 3. Claude Code 설정 (`.claude/`)
 
-| 파일                                                             | 역할                                                                                                                                                                    |
-| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `settings.json`                                                  | 훅 등록, 권한(규칙 파일 편집은 확인, `git add -A`·`.env` 읽기 금지, 검증 명령 허용)                                                                                     |
-| `hooks/lint-edited.mjs`                                          | PostToolUse(Edit·Write): 고친 파일에 eslint + 구조 + 우회 표식 검사. 실패 시 exit 2 로 Claude 에게 오류를 돌려준다                                                      |
-| `hooks/verify-on-stop.mjs`                                       | Stop: ts/tsx 를 바꿨으면 typecheck + 관련 테스트. 실패하면 한 번 더 일하게 한다(무한 반복 방지 `stop_hook_active`)                                                      |
-| `hooks/review-gate.mjs`                                          | Stop: 이번 diff 를 `agents/reviewer.md` 기준으로 `claude -p`(읽기 전용) 리뷰, FAIL 이면 종료를 막는다. 같은 diff 는 다시 보지 않는다. CLI 실패 시 경고만(docs/rules.md) |
-| `rules/*.md`                                                     | 경로별 규칙. 해당 경로 파일을 열면 자동으로 붙는다                                                                                                                      |
-| `skills/new-upstream`, `new-entity`, `new-feature`, `new-screen` | 새 코드를 만드는 절차                                                                                                                                                   |
-| `agents/reviewer.md`                                             | 읽기 전용 리뷰어. lint 가 못 보는 것(근본 원인, 중복 판단)을 본다                                                                                                       |
+| 파일                                             | 역할                                                                                                                                                                    |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `settings.json`                                  | 훅 등록, 권한(규칙 파일 편집은 확인, `git add -A`·`.env` 읽기 금지, 검증 명령 허용)                                                                                     |
+| `hooks/lint-edited.mjs`                          | PostToolUse(Edit·Write): 고친 파일에 eslint + 구조 + 우회 표식 검사. 실패 시 exit 2 로 Claude 에게 오류를 돌려준다                                                      |
+| `hooks/verify-on-stop.mjs`                       | Stop: ts/tsx 를 바꿨으면 typecheck + 관련 테스트. 실패하면 한 번 더 일하게 한다(무한 반복 방지 `stop_hook_active`)                                                      |
+| `hooks/review-gate.mjs`                          | Stop: 이번 diff 를 `agents/reviewer.md` 기준으로 `claude -p`(읽기 전용) 리뷰, FAIL 이면 종료를 막는다. 같은 diff 는 다시 보지 않는다. CLI 실패 시 경고만(docs/rules.md) |
+| `rules/*.md`                                     | 경로별 규칙. 해당 경로 파일을 열면 자동으로 붙는다                                                                                                                      |
+| `skills/new-entity`, `new-feature`, `new-screen` | 새 코드를 만드는 절차                                                                                                                                                   |
+| `agents/reviewer.md`                             | 읽기 전용 리뷰어. lint 가 못 보는 것(근본 원인, 중복 판단)을 본다                                                                                                       |
 
 훅은 Node 스크립트라 추가 런타임(python 등)이 필요 없다.
 

@@ -1,0 +1,1 @@
+export { BrowseSearchResults } from './BrowseSearchResults'
