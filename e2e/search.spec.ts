@@ -50,6 +50,22 @@ test('검색어를 바꾸면 새 결과가 올 때까지 이전 결과를 그대
   await expect(page.getByText('하루키 1', { exact: true })).toHaveCount(0)
 })
 
+test('검색어 지우기(X)는 입력한 글자만 비우고 입력창에 포커스를 둔다', async ({ page }) => {
+  await page.goto('/')
+  await searchBooks(page, '하루키')
+  await expect(page.getByText('하루키 1', { exact: true })).toBeVisible()
+
+  const input = page.getByRole('combobox', { name: '검색어' })
+  const clear = page.getByRole('button', { name: '검색어 지우기' })
+  await clear.click()
+
+  await expect(input).toHaveValue('')
+  await expect(input).toBeFocused()
+  await expect(clear).toHaveCount(0)
+  // 검색 결과는 그대로
+  await expect(page.getByText('하루키 1', { exact: true })).toBeVisible()
+})
+
 test('구매하기는 책의 상세 페이지를 새 탭으로 연다', async ({ page, kakaoRequests }) => {
   await page.goto('/')
   await searchBooks(page, '하루키')

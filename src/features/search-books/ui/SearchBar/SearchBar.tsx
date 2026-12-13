@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 
 import { cn } from '@/shared/lib/cn'
 import { Icon } from '@/shared/ui/Icon'
@@ -18,6 +18,7 @@ type Props = {
  * - 입력창에 포커스가 있고 기록이 있으면 검색창이 아래로 늘어나며 기록을 보인다. 포커스가 나가거나 Esc 면 닫힌다.
  * - ↑↓ 로 기록을 고르고 Enter 로 그 검색어를 검색한다. 고른 것이 없으면 입력값으로 검색한다.
  * - 기록을 누르면 그 검색어로 검색하고, X 로 지운다.
+ * - 입력한 글자가 있으면 오른쪽 X(검색어 지우기)로 입력창만 비운다(검색 결과는 그대로).
  * 포커스는 항상 입력창에 둔다(목록은 aria-activedescendant 로 가리킨다) — 목록을 눌러도 입력창 포커스가 유지되게 mousedown 기본 동작을 막는다.
  */
 export function SearchBar({ defaultValue, history, onSearch, onRemoveHistory }: Props) {
@@ -25,6 +26,7 @@ export function SearchBar({ defaultValue, history, onSearch, onRemoveHistory }: 
   const [focused, setFocused] = useState(false)
   const [activeIndex, setActiveIndex] = useState(-1)
   const listId = useId()
+  const inputRef = useRef<HTMLInputElement>(null)
   const open = focused && history.length > 0
   const optionId = (index: number) => `${listId}-${index}`
 
@@ -60,6 +62,7 @@ export function SearchBar({ defaultValue, history, onSearch, onRemoveHistory }: 
         >
           <Icon name="search" size={30} className="text-fg-primary" />
           <input
+            ref={inputRef}
             type="search"
             role="combobox"
             value={value}
@@ -89,6 +92,22 @@ export function SearchBar({ defaultValue, history, onSearch, onRemoveHistory }: 
             enterKeyHint="search"
             className="typo-caption text-fg-primary placeholder:text-fg-subtitle h-full min-w-0 flex-1 bg-transparent outline-none [&::-webkit-search-cancel-button]:hidden"
           />
+          {value ? (
+            <button
+              type="button"
+              aria-label="검색어 지우기"
+              // 누르는 동안 입력창이 포커스를 잃지 않게(잃으면 검색 기록이 닫혔다 열린다)
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                setValue('')
+                setActiveIndex(-1)
+                inputRef.current?.focus()
+              }}
+              className="text-ui-gray hover:text-fg-secondary shrink-0"
+            >
+              <Icon name="close" size={20} />
+            </button>
+          ) : null}
         </form>
         <ul
           id={listId}
