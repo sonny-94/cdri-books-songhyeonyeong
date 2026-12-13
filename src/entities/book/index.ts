@@ -1,4 +1,4 @@
-// 카카오 API 도메인(브라우저 전용). 서버 코드(app·views·src/server)에서 import 하면 lint 에러다.
+// 카카오 책 도메인. 서버 렌더(app/page.tsx)와 브라우저가 같이 쓴다.
 export type { Book } from './model/book'
 export { isWishlisted, toggleWishlist, wishlistStore } from './model/wishlist'
 export { bookQueries, type BookSearchFilter } from './queries/book-queries'

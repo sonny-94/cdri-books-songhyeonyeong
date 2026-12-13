@@ -22,7 +22,7 @@ const MUST_FAIL: Case[] = [
   {
     name: 'views(클라이언트)가 server 를 import(서버 일은 app/page.tsx)',
     file: 'src/views/search/Bad.tsx',
-    code: `'use client'\nimport { getServerKakaoApi } from '@/server/kakao-api'\nexport function Bad() { void getServerKakaoApi; return null }`,
+    code: `'use client'\nimport { getServerKakaoApi } from '@/shared/axios/kakao-server-axios'\nexport function Bad() { void getServerKakaoApi; return null }`,
     expected: ['no-restricted-imports'],
   },
   {
@@ -200,9 +200,9 @@ export default function Page() { redirect('/wishlist') }`,
     expected: ['no-restricted-imports'],
   },
   {
-    name: 'src/server 가 entity 를 import(server 는 shared 만)',
-    file: 'src/server/bad.ts',
-    code: `import 'server-only'\nimport { bookQueries } from '@/entities/book'\nexport const x = bookQueries`,
+    name: 'entity api 가 서버 카카오 인스턴스를 import(서버 인스턴스는 app 에서만)',
+    file: 'src/entities/book/api/bad.ts',
+    code: `import { getServerKakaoApi } from '@/shared/axios/kakao-server-axios'\nexport const x = getServerKakaoApi`,
     expected: ['no-restricted-imports'],
   },
   {
@@ -262,13 +262,13 @@ export default function Page() { redirect('/wishlist') }`,
   {
     name: "'use client' 파일이 서버 모듈 import",
     file: 'src/widgets/book-list/ui/BookList/Bad.tsx',
-    code: `'use client'\nimport { getServerEnv } from '@/server/env'\nexport const x = getServerEnv`,
-    // widgets → server 는 레이어 규칙에도 걸린다
+    code: `'use client'\nimport { getKakaoServerConfig } from '@/shared/axios/kakao-server-axios'\nexport const x = getKakaoServerConfig`,
+    // widgets → 서버 인스턴스는 import 규칙에도 걸린다
     expected: ['local/no-server-import-in-client', 'no-restricted-imports'],
   },
   {
-    name: "src/server 모듈에 import 'server-only' 누락",
-    file: 'src/server/bad.ts',
+    name: "서버 전용 모듈(kakao-server-axios)에 import 'server-only' 누락",
+    file: 'src/shared/axios/kakao-server-axios.ts',
     code: `export const x = 1`,
     expected: ['local/require-server-only'],
   },
@@ -332,9 +332,9 @@ describe('허용해야 하는 코드', () => {
     expect(ids).toEqual([])
   })
 
-  it('server/env.ts 는 process.env 를 읽는다', async () => {
+  it('kakao-server-axios.ts 는 process.env 를 읽는다', async () => {
     const ids = await ruleIds(
-      'src/server/env.ts',
+      'src/shared/axios/kakao-server-axios.ts',
       `import 'server-only'\nexport const e = process.env`,
     )
     expect(ids).toEqual([])
@@ -377,6 +377,14 @@ describe('허용해야 하는 코드', () => {
         `'use client'\nimport { useState } from 'react'\n\nimport type { Book } from '@/entities/book'\nexport function BookRow({ books, onSelect }: { books: Book[]; onSelect: (isbn: string) => void }) { const [open, setOpen] = useState(false); return <button type="button" onClick={() => { setOpen(!open); onSelect(books[0]?.isbn ?? '') }}>{books.length}</button> }`,
       ),
     ).toEqual([])
+  })
+
+  it('app/page.tsx 는 서버 카카오 인스턴스를 import 할 수 있다', async () => {
+    const ids = await ruleIds(
+      'src/app/search/page.tsx',
+      `import { getServerKakaoApi } from '@/shared/axios/kakao-server-axios'\nexport default function Page() { void getServerKakaoApi; return null }`,
+    )
+    expect(ids).toEqual([])
   })
 
   it('page.tsx 는 default export', async () => {

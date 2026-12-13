@@ -41,7 +41,6 @@ pnpm build && pnpm start
 [Feature-Sliced Design](https://feature-sliced.design) 레이어로 나눴습니다. 위 레이어만 아래 레이어를 import 할 수 있고(같은 레이어끼리도 금지), eslint 가 이 방향을 강제합니다.
 
 ```
-design-tokens/          피그마 스타일을 옮긴 Tailwind 토큰(@theme)과 typo-* 타이포그래피 클래스
 src/
 ├─ app/                 라우트(/, /wishlist), 서버 첫 페이지 prefetch, 카카오 프록시 라우트(api/kakao/[...path])
 ├─ views/               화면 조립(클라이언트, features 를 배치): book-search, wishlist
@@ -49,8 +48,8 @@ src/
 ├─ features/            사용자 행동: search-books(검색창·검색 기록·상세 검색), browse-search-results(결과 목록),
 │                       browse-wishlist(찜 목록), toggle-wishlist(찜)
 ├─ entities/book/       책 도메인: api → repository(zod) → queries, 찜 저장소, BookRow UI
-├─ shared/              axios 인스턴스·에러 분류·로그·QueryClient·localStorage 저장소·공용 UI(Button, Select …)
-└─ server/              서버 전용: 환경 변수 검증, 카카오 프록시(허용 경로), 서버용 카카오 인스턴스
+├─ shared/              axios 인스턴스(브라우저·서버)·에러 분류·로그·QueryClient·localStorage 저장소·공용 UI(Button, Select …)
+└─ styles/              피그마 스타일을 옮긴 Tailwind 토큰(@theme)·typo-* 타이포그래피 클래스(app/globals.css 가 import)
 ```
 
 ### 데이터 흐름
@@ -72,7 +71,7 @@ entities/book/queries  infiniteQueryOptions(10개씩, 최대 50페이지) — �
 features/browse-search-results  useSuspenseInfiniteQuery → BookRow 목록
 ```
 
-- **API 키 보호**: 브라우저는 키를 모릅니다. 같은 origin 의 프록시(`src/server/kakao-proxy.ts`)가 서버 환경 변수의 키를 붙여 카카오로 전달하고, 허용한 경로(`GET /v3/search/book`)만 통과시킵니다.
+- **API 키 보호**: 브라우저는 키를 모릅니다. 같은 origin 의 프록시(`src/app/api/kakao/[...path]/route.ts`)가 서버 환경 변수의 키를 붙여 카카오로 전달하고, 허용한 경로(`GET /v3/search/book`)만 통과시킵니다.
 - **카카오 인스턴스 둘**: 브라우저용 `kakaoAxios`(프록시 경유)와 서버용 `getServerKakaoApi()`(카카오 직접, `server-only`)는 같은 `createAxios` 로 만들어 에러 변환이 같고 주소·키만 다릅니다. 서버는 키를 가지고 있으니 자기 `/api` 를 다시 부르지 않고 카카오로 바로 갑니다.
 - **응답 검증**: 외부 API 응답은 `zod` 스키마로 검증한 뒤에만 화면에 쓰입니다(`src/entities/book/model/book.ts`). 모양이 다르면 에러 경계가 받습니다.
 - **로딩·에러**: `Suspense` 와 영역별 `SectionErrorBoundary` 가 맡습니다. 검색 실패는 결과 영역만 실패 화면으로 바뀌고 "다시 시도"할 수 있습니다.
@@ -91,8 +90,8 @@ features/browse-search-results  useSuspenseInfiniteQuery → BookRow 목록
 | `src/entities/book/ui/BookRow/BookRow.tsx`           | 결과 한 줄과 상세보기 펼침(원가·할인가, 구매하기)                  |
 | `src/shared/ui/InfiniteScrollTrigger`                | IntersectionObserver 로 목록 끝에서 다음 페이지 요청               |
 | `src/shared/ui/VirtualList`                          | 창 스크롤 가상 목록, 새로고침 때 보던 줄로 복원                    |
-| `src/server/kakao-proxy.ts`, `env.ts`                | 프록시 전달·허용 경로·환경 변수 검증(시간 초과 504, 연결 실패 502) |
-| `src/server/kakao-api.ts`                            | 서버에서 카카오를 직접 부르는 인스턴스(첫 페이지 서버 렌더용)      |
+| `src/app/api/kakao/[...path]/route.ts`, `env.ts`     | 프록시 전달·허용 경로·환경 변수 검증(시간 초과 504, 연결 실패 502) |
+| `src/shared/axios/kakao-server-axios.ts`             | 서버에서 카카오를 직접 부르는 인스턴스(첫 페이지 서버 렌더용)      |
 
 ## 라이브러리 선택 이유
 
@@ -117,4 +116,4 @@ features/browse-search-results  useSuspenseInfiniteQuery → BookRow 목록
 4. **검증된 저장소** — 검색 기록·찜 목록은 zod 스키마로 검증하는 `createStorageStore` 를 거칩니다. 저장값이 깨져도 앱이 죽지 않고, 다른 탭에서 찜하면 바로 반영됩니다(`useSyncExternalStore`).
 5. **끊김 없는 검색 경험** — 새 검색어의 결과가 올 때까지 `useDeferredValue` 로 이전 결과를 유지해 스켈레톤 깜빡임이 없고, 목록 끝 200px 전에 다음 페이지를 미리 요청합니다. 목록은 가상화해 길어져도 가볍고, 새로고침하면 이어 받은 만큼 서버가 다시 그려 보던 줄로 돌아갑니다. 찜 목록에 갔다 돌아와도 검색이 이어집니다.
 6. **재사용 가능한 컴포넌트와 디자인 토큰** — Button·Select·Popover·EmptyState·BookRow 등은 props 만 받는 Pure UI 로 나눴고, 색·글꼴·간격은 피그마 스타일 가이드를 옮긴 토큰으로만 씁니다. Select·Popover·상세보기 펼침은 Radix 로 키보드·포커스 접근성을 갖췄고, 최근 검색어는 WAI-ARIA combobox 패턴(↑↓·Enter·Esc)으로 만들었습니다.
-7. **규칙을 도구로 강제** — FSD 레이어 방향, `useQuery` 대신 Suspense 훅, `process.env` 는 `server/env.ts` 에서만 등 설계 규칙을 eslint 커스텀 규칙과 구조 검사 스크립트로 막고, 그 규칙 자체도 테스트합니다(`tests/eslint-rules.test.ts`).
+7. **규칙을 도구로 강제** — FSD 레이어 방향, `useQuery` 대신 Suspense 훅, `process.env` 는 `shared/axios/kakao-server-axios.ts` 에서만 등 설계 규칙을 eslint 커스텀 규칙과 구조 검사 스크립트로 막고, 그 규칙 자체도 테스트합니다(`tests/eslint-rules.test.ts`).

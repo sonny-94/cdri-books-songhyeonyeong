@@ -17,6 +17,6 @@ description: 새 도메인 데이터(카카오 엔드포인트)를 entities 슬�
 6. 브라우저 저장 데이터가 있으면 `model/<name>.ts` 에 `createStorageStore({ key, schema, fallback })` + 순수 함수(예: `wishlistStore`, `toggleWishlist`, `isWishlisted`).
 7. `ui/<Name>/<Name>.tsx` — 표시 전용. 상호작용은 slot props 로 받는다(`BookRow` 의 `wishlistSlot`).
 8. `index.ts` — 바깥에서 쓸 것만 export(repository·api 는 보통 내보내지 않는다).
-9. `src/server/kakao-proxy.ts` 의 `ALLOWED_PATHS` 에 경로 추가(목록 밖은 404, GET 만).
+9. `src/app/api/kakao/[...path]/route.ts` 의 `ALLOWED_PATHS` 에 경로 추가(목록 밖은 404, GET 만).
 10. 테스트: `model/*.test.ts` — 스키마 변환(실제 응답 모양 픽스처), 저장 정책 순수 함수(`book.test.ts`, `wishlist.test.ts`).
 11. `pnpm verify` 통과 확인.

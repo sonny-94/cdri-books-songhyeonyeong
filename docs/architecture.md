@@ -12,7 +12,7 @@ src/
   app/                                  라우팅 (Next App Router)
     page.tsx                            / → URL 읽기·서버 첫 페이지 prefetch → HydrationBoundary > BookSearchView
     wishlist/page.tsx                   /wishlist → views/wishlist
-    api/kakao/[...path]/                카카오 프록시 route, GET 만 (server/kakao-proxy 로 전달)
+    api/kakao/[...path]/                카카오 프록시 route, GET 만 (허용 경로·키 붙여 전달)
     layout.tsx(AppHeader), error.tsx, global-error.tsx, not-found.tsx, globals.css
   views/                                화면 = 클라이언트 조립('use client'), features 배치
     book-search/                        BookSearchView
@@ -28,8 +28,7 @@ src/
   entities/                             도메인 데이터
     book/                               api · repository · queries · model/book·wishlist · ui/BookRow·BookThumbnail
   shared/                               도메인을 모르는 공용 코드 (§3)
-  server/                               서버 전용 (특수 레이어): env · auth · kakao-proxy · kakao-api
-design-tokens/                          Tailwind 4 토큰·기본·컴포넌트 클래스 (§3)
+  styles/                               Tailwind 4 토큰·기본·컴포넌트 클래스 (§3)
 ```
 
 | from \ to | views  | widgets | features | entities | shared | server |
@@ -42,7 +41,7 @@ design-tokens/                          Tailwind 4 토큰·기본·컴포넌트 
 | shared    |   ❌   |   ❌    |    ❌    |    ❌    |   ✅   |   ❌   |
 | server    |   ❌   |   ❌    |    ❌    |    ❌    |   ✅   |   ✅   |
 
-서버 쪽 조립은 `app/page.tsx` 한 곳이다 — URL 을 `parseBookSearchParams`·`toBookSearchFilter`(features/search-books)로 읽고 `bookQueries.search(filter, getServerKakaoApi())` 로 첫 페이지를 받아 `HydrationBoundary` 안에 view 를 그린다(docs/data-flow.md §5). 그래서 `server` 를 import 하는 레이어는 app 뿐이다. 서버에서 쓰면 안 되는 것은 브라우저 인스턴스 `kakaoAxios`(상대 경로) 하나다 — 서버 코드는 `getServerKakaoApi()` 를 넘긴다. `server/` 는 레이어 규칙대로 shared 만 import 한다(`server/kakao-api.ts` 는 `shared/axios/create-axios` 의 `createAxios`·`Api`).
+서버 쪽 조립은 `app/page.tsx` 한 곳이다 — URL 을 `parseBookSearchParams`·`toBookSearchFilter`(features/search-books)로 읽고 `bookQueries.search(filter, getServerKakaoApi())` 로 첫 페이지를 받아 `HydrationBoundary` 안에 view 를 그린다(docs/data-flow.md §5). 그래서 `server` 를 import 하는 레이어는 app 뿐이다. 서버에서 쓰면 안 되는 것은 브라우저 인스턴스 `kakaoAxios`(상대 경로) 하나다 — 서버 코드는 `getServerKakaoApi()` 를 넘긴다. `server/` 는 레이어 규칙대로 shared 만 import 한다(`shared/axios/kakao-server-axios.ts` 는 `shared/axios/create-axios` 의 `createAxios`·`Api`).
 
 **왜 이렇게 나누나**
 
@@ -51,7 +50,7 @@ design-tokens/                          Tailwind 4 토큰·기본·컴포넌트 
   둘 다 필요한 것은 아래 레이어로 내리거나, 위 레이어에서 조합한다. 예: `BookSearchView` 가 `search-books` 의 검색 조건(`filter`)을 `browse-search-results` 에 넘기고, `toggle-wishlist` 의 찜 버튼을 slot(`renderAction={(book) => <WishlistToggle book={book} />}`)으로, 페이지 수 기록을 콜백(`onLoadedPagesChange`)으로 끼운다.
 - view 는 클라이언트 컴포넌트로 features 를 조립하는 자리다. 서버 일(URL 읽기·첫 페이지 prefetch)은 `app/page.tsx` 가 한다 — view 를 서버 컴포넌트로 두면 feature 끼리 잇는 slot·콜백(함수 props)을 넘길 수 없다.
 - widgets 는 FSD 공식 정의대로 여러 화면에서 그대로 쓰는 큰 독립 블록만 둔다(헤더 `AppHeader`). 모든 화면에 같은 헤더는 `app/layout.tsx` 에 한 번 둔다. 한 화면에서만 쓰는 영역은 feature 로 두고 view 가 조립한다.
-- `server` 를 따로 둔 이유: 서버 전용 코드(카카오 REST API 키, 카카오 주소, 프록시)가 `shared` 에 섞이면 브라우저 번들에 딸려 들어가거나, 브라우저 코드가 실수로 서버 모듈을 import 한다. `server/` 의 모든 파일은 `import 'server-only'` 로 시작해 브라우저 번들에 들어가면 빌드가 실패한다.
+- 서버 전용 코드는 따로 레이어를 두지 않는다. 브라우저 인스턴스와 다른 것이 주소·키 헤더뿐이라 서버 카카오 인스턴스·env 검증을 `shared/axios/kakao-server-axios.ts` 한 파일에 둔다. 이 파일은 `import 'server-only'` 로 시작해 클라이언트 컴포넌트가 import 하면 빌드가 실패하고, lint 가 app(page·route) 밖에서의 import 를 막는다.
 
 ## 2. 슬라이스 안 구조
 
@@ -69,7 +68,7 @@ design-tokens/                          Tailwind 4 토큰·기본·컴포넌트 
 - 모든 슬라이스는 `index.ts` 가 공개 API 다. 바깥에서 쓰는 것만 export 한다(쓰지 않는 export 는 knip 이 잡는다).
 - 테스트는 대상 옆에 `*.test.ts` 로 둔다(`entities/book/model/wishlist.test.ts`).
 
-## 3. shared 와 design-tokens
+## 3. shared 와 styles
 
 | 폴더               | 내용                                                                                                                                                                                                                                                                                |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -84,7 +83,7 @@ design-tokens/                          Tailwind 4 토큰·기본·컴포넌트 
 
 shared 는 도메인 단어(book, wishlist…)를 모른다. 도메인이 들어가면 entities 로 옮긴다.
 
-`design-tokens/` 는 Tailwind 4 스타일의 정본이다: `theme.css`(`@theme` 색·간격·폰트 토큰), `base.css`(기본 요소 스타일), `component.css`(피그마 텍스트 스타일 하나 = `typo-*` 클래스 하나), `utilities.css`. 컴포넌트는 토큰 클래스(`text-fg-primary`, `typo-title2`)만 쓰고, 변형은 cva(`shared/ui/Button/button-variants.ts`), 클래스 합치기는 `cn` 으로 한다.
+`styles/` 는 Tailwind 4 스타일의 정본이다(레이어가 아니라 CSS 만 둔다): `theme.css`(`@theme` 색·간격·폰트 토큰), `base.css`(기본 요소 스타일), `component.css`(피그마 텍스트 스타일 하나 = `typo-*` 클래스 하나), `utilities.css`. 컴포넌트는 토큰 클래스(`text-fg-primary`, `typo-title2`)만 쓰고, 변형은 cva(`shared/ui/Button/button-variants.ts`), 클래스 합치기는 `cn` 으로 한다.
 
 ## 4. 강제 방법
 
@@ -94,7 +93,7 @@ shared 는 도메인 단어(book, wishlist…)를 모른다. 도메인이 들어
 | axios·인스턴스 import 위치, `useQuery`·`useInfiniteQuery` | `no-restricted-imports` (`shared/axios/*-axios` 는 `entities/*/api` 에서만, `create-axios` 는 어디서나) | `eslint.config.mjs`                       |
 | 상대 경로로 슬라이스 밖 탈출                              | `local/no-relative-outside-boundary`                                                                    | `eslint/local-plugin.mjs`                 |
 | `'use client'` 파일의 서버 모듈 import                    | `local/no-server-import-in-client`                                                                      | 〃                                        |
-| `src/server` 의 `server-only` 누락                        | `local/require-server-only`                                                                             | 〃                                        |
+| `kakao-server-axios` 의 `server-only` 누락                | `local/require-server-only`                                                                             | 〃                                        |
 | 파일 이름 = 컴포넌트 이름                                 | `local/component-matches-file-name`                                                                     | 〃                                        |
 | default export, `'use server'`, 서버/브라우저 분기        | `no-restricted-syntax`                                                                                  | `eslint.config.mjs`                       |
 | `ui/` 의 조회·mutation 훅, entity queries·api·repository  | `no-restricted-syntax` (블록 `pure-ui`)                                                                 | `eslint.config.mjs`                       |
@@ -108,7 +107,7 @@ shared 는 도메인 단어(book, wishlist…)를 모른다. 도메인이 들어
 
 ## 5. 새 코드를 어디에 둘까
 
-1. 서버에서만 돌아야 하나(비밀 키, 카카오 주소, 프록시) → `server/`
+1. 서버에서만 돌아야 하나 → 카카오 키·주소는 `shared/axios/kakao-server-axios.ts`, 프록시는 `app/api/kakao/[...path]/route.ts`
 2. 도메인 데이터의 모양·조회·저장인가(책 스키마, 찜 목록 저장) → `entities/<domain>`
 3. 사용자가 하는 행동 하나인가(검색, 결과 목록 보기, 찜 토글) → `features/<verb-noun>`
 4. 여러 화면이 그대로 쓰는 큰 독립 블록인가(헤더) → `widgets/<name>`

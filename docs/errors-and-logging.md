@@ -74,7 +74,7 @@ logError(log, 'section failed', error, { title }) // kind/status/code 만 뽑아
 
 ## 7. 카카오 프록시의 에러
 
-`src/server/kakao-proxy.ts`(route `app/api/kakao/[...path]/route.ts` 는 GET 만 export):
+`src/app/api/kakao/[...path]/route.ts`(GET 만 export):
 
 - 허용 경로(`ALLOWED_PATHS`)에 없는 경로 → 카카오를 부르지 않고 `404 {message}`
 - 카카오에 닿지 못함 → `502 {message}`, 시간 초과(`KAKAO_API_TIMEOUT_MS`) → `504 {message}`

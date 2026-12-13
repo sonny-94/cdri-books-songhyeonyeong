@@ -12,7 +12,7 @@ const TOP = new Set([
   'features',
   'entities',
   'shared',
-  'server',
+  'styles',
   'proxy.ts',
 ])
 const SLICE_DIRS = {

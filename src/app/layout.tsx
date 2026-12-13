@@ -6,7 +6,7 @@ import { Noto_Sans_KR } from 'next/font/google'
 import { AppProviders } from '@/shared/providers/AppProviders'
 import { AppHeader } from '@/widgets/app-header'
 
-// 피그마 타이포그래피 폰트. design-tokens/theme.css 의 --font-sans 가 이 변수를 쓴다.
+// 피그마 타이포그래피 폰트. styles/theme.css 의 --font-sans 가 이 변수를 쓴다.
 const notoSansKr = Noto_Sans_KR({
   subsets: ['latin'],
   weight: ['300', '500', '700'],

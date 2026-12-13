@@ -21,19 +21,18 @@ import local from './eslint/local-plugin.mjs'
 
 const SRC = path.join(import.meta.dirname, 'src')
 
-// 위에서 아래로만 import 한다. server 는 별도 규칙(아래 ALLOWED 참고).
+// 위에서 아래로만 import 한다.
 const LAYERS = ['app', 'views', 'widgets', 'features', 'entities', 'shared']
 const SLICED = ['views', 'widgets', 'features', 'entities']
 const ALLOWED = {
-  app: ['views', 'widgets', 'features', 'entities', 'shared', 'server'],
+  app: ['views', 'widgets', 'features', 'entities', 'shared'],
   views: ['widgets', 'features', 'entities', 'shared'],
   widgets: ['features', 'entities', 'shared'],
   features: ['entities', 'shared'],
   entities: ['shared'],
   shared: [],
-  server: ['shared'],
 }
-const ALL = [...LAYERS, 'server']
+const ALL = LAYERS
 
 /** 실제 폴더를 읽어 슬라이스 목록을 만든다. 슬라이스를 추가하면 규칙이 자동으로 따라온다. */
 function slicesOf(layer) {
@@ -59,6 +58,8 @@ const MSG = {
     'axios 는 shared/axios(인스턴스·인터셉터)와 shared/error(분류)에서만 import 한다. 호출은 entities/<domain>/api 가 도메인 인스턴스(shared/axios/<name>-axios)로 한다.',
   axiosInstance:
     'axios 인스턴스(shared/axios/<name>-axios)는 entities/<domain>/api 에서만 import 한다. 그 밖에서는 repository·queries 를 쓴다(api → repository → queries).',
+  serverAxios:
+    '서버 카카오 인스턴스(shared/axios/kakao-server-axios, 키를 다룬다)는 app(page·route)에서만 import 한다.',
   redirect:
     'redirect 는 src/proxy.ts 한 곳에서만 한다. 같은 redirect 를 page 와 proxy 에 중복해 두면 한쪽은 죽은 코드가 된다.',
 }
@@ -71,9 +72,12 @@ function restrictedImports(layer, slice, { allowAxios = false, allowInstances = 
   const patterns = []
   if (!allowInstances) {
     patterns.push({
-      regex: '^@/shared/axios/(?!create-axios$)[a-z0-9-]+-axios$',
+      regex: '^@/shared/axios/(?!create-axios$|kakao-server-axios$)[a-z0-9-]+-axios$',
       message: MSG.axiosInstance,
     })
+  }
+  if (layer !== 'app') {
+    patterns.push({ regex: '^@/shared/axios/kakao-server-axios$', message: MSG.serverAxios })
   }
   patterns.push(
     { regex: '^next/dist(/|$)', message: MSG.nextInternal },
@@ -118,17 +122,19 @@ const SYNTAX = {
   processEnv: {
     selector:
       "MemberExpression[object.object.name='process'][object.property.name='env'][property.name!='NODE_ENV']",
-    message: 'process.env 는 src/server/env.ts 에서만 읽는다(zod 로 검증된 값만 쓰기 위해서).',
+    message:
+      'process.env 는 src/shared/axios/kakao-server-axios.ts 에서만 읽는다(zod 로 검증된 값만 쓰기 위해서).',
   },
   processEnvWhole: {
     selector:
       ":not(MemberExpression) > MemberExpression[object.name='process'][property.name='env']",
-    message: 'process.env 는 src/server/env.ts 에서만 읽는다(zod 로 검증된 값만 쓰기 위해서).',
+    message:
+      'process.env 는 src/shared/axios/kakao-server-axios.ts 에서만 읽는다(zod 로 검증된 값만 쓰기 위해서).',
   },
   forwardedHeader: {
     selector: 'Literal[value=/^x-forwarded-/i]',
     message:
-      '요청 헤더(x-forwarded-*)로 URL 을 만들지 않는다. 위조 가능한 값이라 SSRF 가 된다. 카카오 주소는 server/env 에서 온다.',
+      '요청 헤더(x-forwarded-*)로 URL 을 만들지 않는다. 위조 가능한 값이라 SSRF 가 된다. 카카오 주소는 shared/axios/kakao-server-axios 의 env 에서 온다.',
   },
   windowHistory: {
     selector: "MemberExpression[object.name=/^(window|globalThis|self)$/][property.name='history']",
@@ -195,7 +201,7 @@ const SYNTAX = {
     selector:
       ":matches(UnaryExpression[operator='typeof'][argument.name=/^(window|document)$/], ImportSpecifier[imported.name='isServer'])",
     message:
-      '공용 코드(views·widgets·features·entities·shared)에서 서버/브라우저 분기(typeof window, isServer)를 하지 않는다. 서버 일은 src/server·app/page.tsx, 브라우저 일은 클라이언트 컴포넌트·effect 로 나눈다. 환경 경계 파일 2곳만 예외(eslint.config.mjs ENV_BOUNDARY_FILES).',
+      '공용 코드(views·widgets·features·entities·shared)에서 서버/브라우저 분기(typeof window, isServer)를 하지 않는다. 서버 일은 app/page.tsx, 브라우저 일은 클라이언트 컴포넌트·effect 로 나눈다. 환경 경계 파일 2곳만 예외(eslint.config.mjs ENV_BOUNDARY_FILES).',
   },
   // 명명 규칙(docs/conventions.md §5): 함수 이름은 하는 일을 드러내는 동사 + 대상. 모호한 동사·접미사는 쓰지 않는다.
   vagueVerbName: {
@@ -270,7 +276,7 @@ function restrictedSyntax({
 }
 
 // 레이어·슬라이스별 블록
-// 서버/브라우저 분기를 금지하는 레이어(공용 코드). app·server 는 서버로 실행 환경이 정해져 있어 해당 없다.
+// 서버/브라우저 분기를 금지하는 레이어(공용 코드). app 은 서버로 실행 환경이 정해져 있어 해당 없다.
 const ENV_NEUTRAL_LAYERS = ['views', 'widgets', 'features', 'entities', 'shared']
 // 설계상 환경 경계인 파일. 여기만 typeof window / isServer 를 쓴다. 늘리려면 docs/rules.md 에 이유를 적는다.
 const ENV_BOUNDARY_FILES = [
@@ -487,7 +493,7 @@ export default defineConfig([
         {
           name: 'fetch',
           message:
-            'fetch 는 src/server/kakao-proxy.ts(프록시 전달)에서만 쓴다. 데이터 호출은 entities/<domain>/api 가 도메인 인스턴스(shared/axios)로 한다.',
+            'fetch 는 카카오 프록시(src/app/api/kakao/[...path]/route.ts)에서만 쓴다. 데이터 호출은 entities/<domain>/api 가 도메인 인스턴스(shared/axios)로 한다.',
         },
         { name: 'history', message: SYNTAX.windowHistory.message },
       ],
@@ -502,8 +508,8 @@ export default defineConfig([
     rules: { 'no-restricted-syntax': restrictedSyntax({ envBranch: true, pureUi: true }) },
   },
   {
-    name: 'server/require-server-only',
-    files: ['src/server/**/*.ts'],
+    name: 'server-only/kakao-server-axios',
+    files: ['src/shared/axios/kakao-server-axios.ts'],
     rules: { 'local/require-server-only': 'error' },
   },
   {
@@ -513,7 +519,7 @@ export default defineConfig([
   },
   {
     name: 'exceptions/env',
-    files: ['src/server/env.ts'],
+    files: ['src/shared/axios/kakao-server-axios.ts'],
     rules: { 'no-restricted-syntax': restrictedSyntax({ processEnv: true }) },
   },
   {
@@ -538,7 +544,7 @@ export default defineConfig([
   },
   {
     name: 'exceptions/fetch-owner',
-    files: ['src/server/kakao-proxy.ts'],
+    files: ['src/app/api/kakao/**/route.ts'],
     rules: {
       'no-restricted-globals': [
         'error',

@@ -11,7 +11,7 @@ type BookSearchRequest = {
 
 /**
  * 카카오 책 검색 엔드포인트. 부르는 인스턴스는 환경마다 다르다:
- * 브라우저는 kakaoAxios(프록시 경유, 기본값), 서버 렌더는 src/server/kakao-api.ts 의 인스턴스를 넘긴다.
+ * 브라우저는 kakaoAxios(프록시 경유, 기본값), 서버 렌더는 shared/axios/kakao-server-axios.ts 의 getServerKakaoApi()를 넘긴다.
  */
 export const bookApi = {
   search: (params: BookSearchRequest, http: Api = kakaoAxios) =>

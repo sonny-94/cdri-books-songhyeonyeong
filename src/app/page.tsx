@@ -2,7 +2,7 @@ import { dehydrate, HydrationBoundary } from '@tanstack/react-query'
 
 import { bookQueries } from '@/entities/book'
 import { parseBookSearchParams, toBookSearchFilter } from '@/features/search-books'
-import { getServerKakaoApi } from '@/server/kakao-api'
+import { getServerKakaoApi } from '@/shared/axios/kakao-server-axios'
 import { getQueryClient } from '@/shared/query'
 import { BookSearchView } from '@/views/book-search'
 

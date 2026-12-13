@@ -16,7 +16,7 @@ description: 새 화면(라우트)을 추가한다. "X 페이지 만들어줘", 
    - 다른 feature(찜 버튼 등)는 import 하지 않고 slot(`renderAction: (book) => ReactNode`)·콜백 props 로 받는다.
    - `<Name>ClientOnly.tsx` — `dynamic(() => import('./<Name>').then((m) => m.<Name>), { ssr: false, loading: () => <Skeleton …/> })`. 쓰는 곳: localStorage 영역(서버 렌더와 값이 달라 hydration 불일치가 난다). `useIsClient`·`useCanRender*` 게이트 금지(lint).
    - `index.ts` 에서 view 가 쓰는 것(`<Name>` 또는 `<Name>ClientOnly`)을 공개.
-3. **view** `src/views/<screen>/<Screen>View.tsx` — `'use client'`. `server` import·`typeof window` 금지(lint).
+3. **view** `src/views/<screen>/<Screen>View.tsx` — `'use client'`. `kakao-server-axios` import·`typeof window` 금지(lint).
    - 제목은 바로 그린다. 헤더(`AppHeader`)는 `app/layout.tsx` 가 모든 화면에 그린다.
    - 영역마다 `<SectionErrorBoundary title="…">` > feature container(또는 `<NameClientOnly />`). feature 끼리 이어 줄 것은 여기서 넘긴다(`renderAction={(book) => <WishlistToggle book={book} />}`, `onLoadedPagesChange={setLoadedPages}`).
    - `src/views/<screen>/index.ts` 로 공개.

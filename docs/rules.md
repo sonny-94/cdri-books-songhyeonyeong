@@ -22,8 +22,8 @@
 
 - 안 쓰는 파일·export·의존성은 `pnpm knip` 이 실패시킨다. "나중에 쓸지도"는 지운다. 필요해지면 그때 만든다.
 - 같은 판단은 한 곳에서만 한다:
-  - 환경 변수 읽기는 `server/env.ts` 한 곳. 카카오 인증 헤더는 `server/auth.ts` 의 `getKakaoHeaders()` 한 곳.
-  - 프록시가 열어 주는 경로는 `server/kakao-proxy.ts` 의 `ALLOWED_PATHS` 한 곳.
+  - 환경 변수 읽기는 `shared/axios/kakao-server-axios.ts` 한 곳. 카카오 인증 헤더는 `shared/axios/kakao-server-axios.ts` 의 `getKakaoServerConfig().headers` 한 곳.
+  - 프록시가 열어 주는 경로는 `app/api/kakao/[...path]/route.ts` 의 `ALLOWED_PATHS` 한 곳.
   - 쿼리 키는 entity 의 `xKeys`(`bookKeys`) 한 곳.
   - 검색어 정규화(trim, 빈 값 → 검색 전)는 nuqs parser(`features/search-books/model/search-params.ts`) 한 곳. 화면 코드에서 다시 방어하지 않는다.
   - 전체 검색·상세 검색의 상호 배타는 `useBookSearch` 한 곳. 찜·검색 기록 정책은 model 순수 함수(`toggleWishlist`, `addSearchHistory`) 한 곳.
@@ -57,15 +57,15 @@
 
 ### 땜질 신호 — lint 가 바로 막는 것 (`eslint.config.mjs`, 예시는 `tests/eslint-rules.test.ts` "[땜질]")
 
-| 신호                                                                                             | 왜 땜질인가                                                         | 정석                                                                                                                      |
-| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `window.history.*`, `history` 전역, `History.prototype`                                          | 라우터 밖에서 URL·기록을 바꿔 증상(hydration 경고 등)을 덮는다      | nuqs, next/link, useRouter                                                                                                |
-| `__NEXT*`, `__PRIVATE_NEXTJS*` 식별자·문자열 키, `window.next`, `next/dist/*`                    | 프레임워크 내부 구현은 마이너 버전에서도 바뀐다                     | 공개 API, 이 버전의 문서(`node_modules/next/dist/docs`)                                                                   |
-| 공용 코드(views·widgets·features·entities·shared)의 `typeof window`/`typeof document`/`isServer` | 한 코드가 환경마다 다르게 동작해 hydration 불일치·SSR 버그를 숨긴다 | 서버 일은 app(page)·src/server, 브라우저 일은 클라이언트 컴포넌트·effect. 예외는 환경 경계 파일 2곳(`ENV_BOUNDARY_FILES`) |
-| `setTimeout(fn)`/`setTimeout(fn, 0)`, `queueMicrotask`, `new Promise(r => setTimeout(r, n))`     | 실행 순서를 미뤄 경쟁을 피한다 — 원인은 남는다                      | 기다릴 조건(상태·promise·이벤트)을 직접 기다린다                                                                          |
-| 빈 `catch {}`(주석만 있어도), `.catch(() => {})`, `.catch(() => null/undefined)`                 | 실패를 삼켜 원인이 사라진다                                         | `logError` 로 남기고 처리하거나 던진다                                                                                    |
-| non-null 단언 `!`                                                                                | "null 이 아닐 것"이라는 추측을 강요한다                             | 좁히기(if, `??`, zod)                                                                                                     |
-| `@ts-ignore`·`@ts-nocheck`·`any`                                                                 | 타입 오류를 숨긴다                                                  | 타입을 고친다. 불가피하면 `@ts-expect-error` + 설명 + WORKAROUND                                                          |
+| 신호                                                                                             | 왜 땜질인가                                                         | 정석                                                                                                                 |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `window.history.*`, `history` 전역, `History.prototype`                                          | 라우터 밖에서 URL·기록을 바꿔 증상(hydration 경고 등)을 덮는다      | nuqs, next/link, useRouter                                                                                           |
+| `__NEXT*`, `__PRIVATE_NEXTJS*` 식별자·문자열 키, `window.next`, `next/dist/*`                    | 프레임워크 내부 구현은 마이너 버전에서도 바뀐다                     | 공개 API, 이 버전의 문서(`node_modules/next/dist/docs`)                                                              |
+| 공용 코드(views·widgets·features·entities·shared)의 `typeof window`/`typeof document`/`isServer` | 한 코드가 환경마다 다르게 동작해 hydration 불일치·SSR 버그를 숨긴다 | 서버 일은 app(page·route), 브라우저 일은 클라이언트 컴포넌트·effect. 예외는 환경 경계 파일 2곳(`ENV_BOUNDARY_FILES`) |
+| `setTimeout(fn)`/`setTimeout(fn, 0)`, `queueMicrotask`, `new Promise(r => setTimeout(r, n))`     | 실행 순서를 미뤄 경쟁을 피한다 — 원인은 남는다                      | 기다릴 조건(상태·promise·이벤트)을 직접 기다린다                                                                     |
+| 빈 `catch {}`(주석만 있어도), `.catch(() => {})`, `.catch(() => null/undefined)`                 | 실패를 삼켜 원인이 사라진다                                         | `logError` 로 남기고 처리하거나 던진다                                                                               |
+| non-null 단언 `!`                                                                                | "null 이 아닐 것"이라는 추측을 강요한다                             | 좁히기(if, `??`, zod)                                                                                                |
+| `@ts-ignore`·`@ts-nocheck`·`any`                                                                 | 타입 오류를 숨긴다                                                  | 타입을 고친다. 불가피하면 `@ts-expect-error` + 설명 + WORKAROUND                                                     |
 
 ### lint 가 못 보는 땜질 — 리뷰 게이트
 

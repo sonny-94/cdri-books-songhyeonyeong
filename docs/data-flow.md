@@ -17,7 +17,7 @@
                  ?q 없음 → 빈 상태
   브라우저: useSuspenseInfiniteQuery(bookQueries.search(filter))  — 같은 쿼리 키라 서버가 받은 첫 페이지를 이어받는다
             다음 페이지·새 검색 → bookRepository → bookApi → kakaoAxios → /api/kakao/v3/search/book
-            ─► 프록시(src/server/kakao-proxy.ts, Authorization: KakaoAK <키>) ─► 카카오 Open API
+            ─► 프록시(src/app/api/kakao/[...path]/route.ts, Authorization: KakaoAK <키>) ─► 카카오 Open API
 
 찜 목록·검색 기록 (브라우저 저장소)
   요청 → app/wishlist/page.tsx → views/WishlistView ('use client')
@@ -29,15 +29,15 @@
 
 ## 2. 계층별 책임
 
-| 계층           | 파일                                                                    | 책임                                                                                 | 하지 않는 것                                         |
-| -------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------- |
-| axios 인스턴스 | `shared/axios/create-axios.ts`, `kakao-axios.ts`, `server/kakao-api.ts` | `axios.create`(여기서만), 주소·타임아웃·헤더, 카카오 에러 바디 → `AppError` 인터셉터 | 도메인 경로, 화면 표시·console, baseURL 을 보고 분기 |
-| api            | `entities/book/api/book-api.ts`                                         | 인스턴스를 인자로 받는다(기본값 `kakaoAxios`). URL·메서드·파라미터만. 반환 `unknown` | 검증, 변환, 에러 처리                                |
-| repository     | `entities/book/repository/book-repository.ts`                           | 요청 zod 검증 → api 호출 → 응답 zod 검증·변환 → 도메인 타입(`Book`)                  | 캐시, UI 상태, try/catch·로그                        |
-| queries        | `entities/book/queries/book-queries.ts`                                 | 키 팩토리 `bookKeys`, `bookQueries.search(filter, http?)` — 키에 인스턴스는 없다     | 직접 호출                                            |
-| page           | `app/<route>/page.tsx`                                                  | 서버. URL 읽기, 첫 페이지 prefetch, `HydrationBoundary` 로 view 하나                 | 화면 배치                                            |
-| view           | `views/<screen>`                                                        | `'use client'`. 제목, feature 배치·연결(slot·콜백), 영역별 `SectionErrorBoundary`    | 서버 일(`server` import)                             |
-| feature        | `useSuspenseInfiniteQuery(bookQueries.search(...))`, 저장소 hook 등     | 화면 상태, URL 상태, 브라우저 저장소 읽기·쓰기                                       | 인스턴스·api 직접 사용                               |
+| 계층           | 파일                                                                                   | 책임                                                                                 | 하지 않는 것                                         |
+| -------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| axios 인스턴스 | `shared/axios/create-axios.ts`, `kakao-axios.ts`, `shared/axios/kakao-server-axios.ts` | `axios.create`(여기서만), 주소·타임아웃·헤더, 카카오 에러 바디 → `AppError` 인터셉터 | 도메인 경로, 화면 표시·console, baseURL 을 보고 분기 |
+| api            | `entities/book/api/book-api.ts`                                                        | 인스턴스를 인자로 받는다(기본값 `kakaoAxios`). URL·메서드·파라미터만. 반환 `unknown` | 검증, 변환, 에러 처리                                |
+| repository     | `entities/book/repository/book-repository.ts`                                          | 요청 zod 검증 → api 호출 → 응답 zod 검증·변환 → 도메인 타입(`Book`)                  | 캐시, UI 상태, try/catch·로그                        |
+| queries        | `entities/book/queries/book-queries.ts`                                                | 키 팩토리 `bookKeys`, `bookQueries.search(filter, http?)` — 키에 인스턴스는 없다     | 직접 호출                                            |
+| page           | `app/<route>/page.tsx`                                                                 | 서버. URL 읽기, 첫 페이지 prefetch, `HydrationBoundary` 로 view 하나                 | 화면 배치                                            |
+| view           | `views/<screen>`                                                                       | `'use client'`. 제목, feature 배치·연결(slot·콜백), 영역별 `SectionErrorBoundary`    | 서버 일(`kakao-server-axios` import)                 |
+| feature        | `useSuspenseInfiniteQuery(bookQueries.search(...))`, 저장소 hook 등                    | 화면 상태, URL 상태, 브라우저 저장소 읽기·쓰기                                       | 인스턴스·api 직접 사용                               |
 
 엔드포인트 하나에 api 함수 하나, repository 메서드 하나. **api·repository·queries 는 엔드포인트가 있으면 항상 둔다**(호출·검증·키 관리 지점). 여러 엔드포인트를 묶는 로직은 feature 의 `model/`.
 
@@ -83,24 +83,24 @@ export const bookQueries = {
 
 ## 3. 카카오 API — 인스턴스 둘, 키는 서버에만
 
-| 인스턴스 | 파일                                             | 주소                                                     | 키                                     |
-| -------- | ------------------------------------------------ | -------------------------------------------------------- | -------------------------------------- |
-| 브라우저 | `shared/axios/kakao-axios.ts`(`kakaoAxios`)      | `/api/kakao`(같은 출처) → 프록시 → 카카오                | 프록시가 붙인다                        |
-| 서버     | `src/server/kakao-api.ts`(`getServerKakaoApi()`) | `KAKAO_API_BASE_URL` 로 직접(`server-only`, 첫 페이지용) | `getKakaoHeaders()` 를 인스턴스 헤더로 |
+| 인스턴스 | 파일                                                            | 주소                                                     | 키                                                  |
+| -------- | --------------------------------------------------------------- | -------------------------------------------------------- | --------------------------------------------------- |
+| 브라우저 | `shared/axios/kakao-axios.ts`(`kakaoAxios`)                     | `/api/kakao`(같은 출처) → 프록시 → 카카오                | 프록시가 붙인다                                     |
+| 서버     | `src/shared/axios/kakao-server-axios.ts`(`getServerKakaoApi()`) | `KAKAO_API_BASE_URL` 로 직접(`server-only`, 첫 페이지용) | `getKakaoServerConfig().headers` 를 인스턴스 헤더로 |
 
 - 둘 다 `createAxios` 로 만들어 에러 변환이 같다. 다른 것은 주소와 키를 붙이는 곳뿐이다.
 - **왜 프록시가 있나**: 브라우저가 키를 보지 않게 하려고(`NEXT_PUBLIC_` 금지). **왜 서버는 직접 부르나**: 서버는 키를 가지고 있고, 자기 `/api` 를 HTTP 로 다시 부를 이유가 없다(아래).
 - `kakaoAxios` 는 baseURL 이 상대 경로라 서버에서 쓸 수 없다. 서버 코드는 `getServerKakaoApi()` 를 `bookQueries.search(filter, http)` 에 넘긴다.
 - 서버 인스턴스는 함수로 감싸 env 를 첫 호출 때 읽는다 — 빌드(`next build`) 때는 env 가 없어도 된다.
-- 프록시 `src/app/api/kakao/[...path]/route.ts`(GET 만 export) → `src/server/kakao-proxy.ts` 의 `forwardToKakao`: 같은 파일의 `ALLOWED_PATHS`(`/v3/search/book` 하나)에 있는 경로만 전달하고, `src/server/auth.ts` 의 `getKakaoHeaders()` 로 `Authorization: KakaoAK <REST API 키>` 를 붙인다. 쿼리 문자열은 그대로 넘긴다.
-- 키는 서버 env 에만 있다. 브라우저 번들·브라우저 요청 어디에도 나가지 않고, 카카오에 CORS 를 열 필요도 없다. 인증 헤더는 프록시와 서버 인스턴스 모두 `src/server/auth.ts` 한 곳에서 만든다.
+- 프록시 `src/app/api/kakao/[...path]/route.ts`(GET 만 export, 전달 로직이 이 파일에 다 있다): 같은 파일의 `ALLOWED_PATHS`(`/v3/search/book` 하나)에 있는 경로만 전달하고, `src/shared/axios/kakao-server-axios.ts` 의 `getKakaoServerConfig().headers` 로 `Authorization: KakaoAK <REST API 키>` 를 붙인다. 쿼리 문자열은 그대로 넘긴다.
+- 키는 서버 env 에만 있다. 브라우저 번들·브라우저 요청 어디에도 나가지 않고, 카카오에 CORS 를 열 필요도 없다. 인증 헤더는 프록시와 서버 인스턴스 모두 `src/shared/axios/kakao-server-axios.ts` 한 곳에서 만든다.
 
-| 무엇을        | 어디서                                                                                                                                |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| 허용 목록     | `src/server/kakao-proxy.ts` 의 `ALLOWED_PATHS` — 목록 밖 경로는 카카오를 부르지 않고 404. GET 외 메서드는 route 가 export 하지 않는다 |
-| 인증 헤더     | `src/server/auth.ts` **한 곳**(프록시·서버 인스턴스). 모듈 전역에 저장하지 않는다                                                     |
-| 실패          | 시간 초과 504, 연결 실패 502. 카카오 응답(에러 포함)은 상태·바디 그대로 전달                                                          |
-| 서버 env 검증 | `src/server/env.ts`(§9)                                                                                                               |
+| 무엇을        | 어디서                                                                                                                                           |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 허용 목록     | `src/app/api/kakao/[...path]/route.ts` 의 `ALLOWED_PATHS` — 목록 밖 경로는 카카오를 부르지 않고 404. GET 외 메서드는 route 가 export 하지 않는다 |
+| 인증 헤더     | `src/shared/axios/kakao-server-axios.ts` **한 곳**(프록시·서버 인스턴스). 모듈 전역에 저장하지 않는다                                            |
+| 실패          | 시간 초과 504, 연결 실패 502. 카카오 응답(에러 포함)은 상태·바디 그대로 전달                                                                     |
+| 서버 env 검증 | `src/shared/axios/kakao-server-axios.ts`(§9)                                                                                                     |
 
 테스트: `tests/kakao-proxy.test.ts`(키를 KakaoAK 로 붙이는지, 허용 목록 밖 404, 응답 그대로 전달, 504/502).
 
@@ -108,7 +108,7 @@ export const bookQueries = {
 
 ### 카카오 경로 추가
 
-프록시는 카카오 전용이다. 새 카카오 엔드포인트는 `src/server/kakao-proxy.ts` 의 `ALLOWED_PATHS` 에 경로를 넣고 entity 의 api·repository·queries 를 만든다(§10, `.claude/skills/new-entity`). 카카오가 아닌 외부 API 가 생기면 프록시·env 구조를 어떻게 넓힐지 먼저 사람과 정한다.
+프록시는 카카오 전용이다. 새 카카오 엔드포인트는 `src/app/api/kakao/[...path]/route.ts` 의 `ALLOWED_PATHS` 에 경로를 넣고 entity 의 api·repository·queries 를 만든다(§10, `.claude/skills/new-entity`). 카카오가 아닌 외부 API 가 생기면 프록시·env 구조를 어떻게 넓힐지 먼저 사람과 정한다.
 
 ## 4. 응답 처리
 
@@ -241,13 +241,13 @@ const bookKeys = {
 
 ## 9. 환경 변수
 
-| 변수                   | 범위 | 정의                                                                        |
-| ---------------------- | ---- | --------------------------------------------------------------------------- |
-| `KAKAO_API_BASE_URL`   | 서버 | 카카오 Open API 주소(프록시·서버 인스턴스가 부름) — `src/server/env.ts`     |
-| `KAKAO_API_TIMEOUT_MS` | 서버 | 카카오 API 타임아웃(기본 5000)                                              |
-| `KAKAO_REST_API_KEY`   | 서버 | REST API 키. 프록시·서버 인스턴스가 `Authorization: KakaoAK <키>` 로 붙인다 |
+| 변수                   | 범위 | 정의                                                                                         |
+| ---------------------- | ---- | -------------------------------------------------------------------------------------------- |
+| `KAKAO_API_BASE_URL`   | 서버 | 카카오 Open API 주소(프록시·서버 인스턴스가 부름) — `src/shared/axios/kakao-server-axios.ts` |
+| `KAKAO_API_TIMEOUT_MS` | 서버 | 카카오 API 타임아웃(기본 5000)                                                               |
+| `KAKAO_REST_API_KEY`   | 서버 | REST API 키. 프록시·서버 인스턴스가 `Authorization: KakaoAK <키>` 로 붙인다                  |
 
-- `process.env` 는 `src/server/env.ts` 한 곳에서만 읽고 zod 로 검증한다(lint). 틀리면 어떤 키가 틀렸는지 알려 주며 실패한다. 함수 안에서 읽어 빌드 때는 필요 없다.
+- `process.env` 는 `src/shared/axios/kakao-server-axios.ts` 한 곳에서만 읽고 zod 로 검증한다(lint). 틀리면 어떤 키가 틀렸는지 알려 주며 실패한다. 함수 안에서 읽어 빌드 때는 필요 없다.
 - 브라우저는 키를 모른다. `NEXT_PUBLIC_` 변수는 쓰지 않는다(비밀이 번들에 들어간다).
 - 로컬 값은 `.env.local`(git 무시). 예시는 `.env.example`.
 
@@ -257,7 +257,7 @@ const bookKeys = {
 2. `entities/x/api` 에 호출 함수 — 인스턴스를 인자로 받고 기본값은 브라우저 인스턴스(`shared/axios/<name>-axios`), 반환 unknown
 3. `entities/x/repository` 에 메서드 — 요청 `parse` → api → 응답 `parse`(변환 로직은 단위 테스트)
 4. `entities/x/queries` 에 키·`xQueries.y(params, http?)`(`queryOptions`/`infiniteQueryOptions`)
-5. `src/server/kakao-proxy.ts` 의 `ALLOWED_PATHS` 에 경로 추가(목록 밖은 404, GET 만)
+5. `src/app/api/kakao/[...path]/route.ts` 의 `ALLOWED_PATHS` 에 경로 추가(목록 밖은 404, GET 만)
 6. 화면은 §5 패턴 — 첫 화면에 필요한 데이터는 `app/<route>/page.tsx` 가 서버 인스턴스로 `fetchInfiniteQuery` + `HydrationBoundary`(실패하면 던져 에러 경계), content 는 `useSuspense*Query`
 
 `.claude/skills/new-entity` 가 이 순서를 따른다.

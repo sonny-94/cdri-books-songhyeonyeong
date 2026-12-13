@@ -48,7 +48,11 @@ const noRelativeOutsideBoundary = {
   },
 }
 
-const SERVER_ONLY_SOURCES = [/^@\/server(\/|$)/, /^server-only$/, /^next\/headers$/]
+const SERVER_ONLY_SOURCES = [
+  /^@\/shared\/axios\/kakao-server-axios$/,
+  /^server-only$/,
+  /^next\/headers$/,
+]
 
 const noServerImportInClient = {
   meta: {
@@ -80,10 +84,10 @@ const noServerImportInClient = {
 const requireServerOnly = {
   meta: {
     type: 'problem',
-    docs: { description: "src/server 의 모든 모듈은 import 'server-only' 로 시작한다." },
+    docs: { description: "서버 전용 모듈(kakao-server-axios)은 import 'server-only' 로 시작한다." },
     messages: {
       missing:
-        "src/server 모듈은 첫 줄에 import 'server-only' 가 있어야 한다. 브라우저 번들에 섞이면 빌드가 실패하도록 하기 위해서다.",
+        "서버 전용 모듈은 첫 줄에 import 'server-only' 가 있어야 한다. 브라우저 번들에 섞이면 빌드가 실패하도록 하기 위해서다.",
     },
     schema: [],
   },

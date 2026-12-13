@@ -56,21 +56,21 @@ lint 가 막는 것은 아래 표의 금지 항목이고(`no-restricted-syntax`,
 
 ### 함수: 동사 + 대상 (+ 실패 동작)
 
-| 동사                            | 뜻                                                                             | 예                                                  |
-| ------------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------- |
-| `get`                           | 값을 돌려준다(캐시·이미 있는 값 포함). 없으면 아래 접미사로 실패 동작을 적는다 | `getQueryClient`, `getServerEnv`, `getKakaoHeaders` |
-| `search` / `fetch`              | 네트워크로 받아 온다(기다림)                                                   | `bookRepository.searchBooks`                        |
-| `parse` / `validate`            | 모르는 입력을 검증해 타입으로 바꾼다 / 검증만 한다                             | `parseAsKeyword`, `schema.parse`                    |
-| `create`                        | 새 객체를 만든다(`make`·`build` 대신 하나로)                                   | `createAxios`, `createStorageStore`                 |
-| `to` / `from`                   | 변환한다                                                                       | `toErrorFields`, `kindFromStatus`                   |
-| `add` / `remove` / `toggle`     | 목록을 바꾼 새 배열을 돌려준다(원본 불변)                                      | `addSearchHistory`, `toggleWishlist`                |
-| `is` / `has` / `can` / `should` | boolean                                                                        | `isAppError`, `isWishlisted`                        |
-| `use`                           | React 훅. 뒤에 행동이나 대상                                                   | `useBookSearch`, `useSearchHistory`                 |
-| 행동 동사                       | 상태를 바꾼다·전달한다                                                         | `forwardToKakao`, `wishlistStore.set`               |
+| 동사                            | 뜻                                                                             | 예                                       |
+| ------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------- |
+| `get`                           | 값을 돌려준다(캐시·이미 있는 값 포함). 없으면 아래 접미사로 실패 동작을 적는다 | `getQueryClient`, `getKakaoServerConfig` |
+| `search` / `fetch`              | 네트워크로 받아 온다(기다림)                                                   | `bookRepository.searchBooks`             |
+| `parse` / `validate`            | 모르는 입력을 검증해 타입으로 바꾼다 / 검증만 한다                             | `parseAsKeyword`, `schema.parse`         |
+| `create`                        | 새 객체를 만든다(`make`·`build` 대신 하나로)                                   | `createAxios`, `createStorageStore`      |
+| `to` / `from`                   | 변환한다                                                                       | `toErrorFields`, `kindFromStatus`        |
+| `add` / `remove` / `toggle`     | 목록을 바꾼 새 배열을 돌려준다(원본 불변)                                      | `addSearchHistory`, `toggleWishlist`     |
+| `is` / `has` / `can` / `should` | boolean                                                                        | `isAppError`, `isWishlisted`             |
+| `use`                           | React 훅. 뒤에 행동이나 대상                                                   | `useBookSearch`, `useSearchHistory`      |
+| 행동 동사                       | 상태를 바꾼다·전달한다                                                         | `toggleWishlist`, `wishlistStore.set`    |
 
 - **실패 동작은 이름에 적는다**: 없으면 404 → `…OrNotFound`, 던진다 → `…OrThrow`, null → `…OrNull`. 예: `getBookOrNotFound`(없으면 `notFound()`). 기본(접미사 없음)은 "실패하면 에러를 던진다".
-- **금지 동사(lint)**: `load`, `handle`, `process`, `manage`, `do`, `perform`, `execute`, `run`, `make`. 실제로 하는 일(가져오기? 파싱? 전달?)로 바꾼다. 예: `loadSearchParams` → `parseSearchParams`, 프록시 route 의 `handle` → `forwardToKakao`.
-- 함수 이름에 명사만 쓰지 않는다: `serverEnv()` → `getServerEnv()`, `kakaoHeaders()` → `getKakaoHeaders()`.
+- **금지 동사(lint)**: `load`, `handle`, `process`, `manage`, `do`, `perform`, `execute`, `run`, `make`. 실제로 하는 일(가져오기? 파싱? 전달?)로 바꾼다. 예: `loadSearchParams` → `parseSearchParams`, 검색 기록의 `handleAdd` → `addSearchHistory`.
+- 함수 이름에 명사만 쓰지 않는다: `kakaoConfig()` → `getKakaoServerConfig()`, `searchHistory()` → `addSearchHistory()`.
 - 같은 일에는 같은 동사를 쓴다. 저장소 안에서 `create` 와 `make` 를 섞지 않는다.
 
 ### 값·타입

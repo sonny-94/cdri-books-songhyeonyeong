@@ -1,5 +1,5 @@
 /**
- * 카카오 앱 키는 server/auth.ts 의 getKakaoHeaders() 한 곳에서 만들고, 그것을 쓰는 곳은 프록시 하나다.
+ * 카카오 앱 키 헤더는 shared/axios/kakao-server-axios.ts 의 getKakaoServerConfig() 한 곳에서 만든다(프록시와 서버 인스턴스가 같이 쓴다).
  * 프록시가 키를 붙이는지, 허용 목록 밖의 경로를 막는지, 업스트림 실패를 상태 코드로 바꾸는지 확인한다.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,7 +11,7 @@ vi.hoisted(() => {
 
 vi.mock('server-only', () => ({}))
 
-const { forwardToKakao } = await import('@/server/kakao-proxy')
+const { GET } = await import('@/app/api/kakao/[...path]/route')
 
 type Sent = { url: string; authorization: string | null }
 let sent: Sent[] = []
@@ -33,7 +33,9 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 const viaProxy = (path: string, search = '?query=a') =>
-  forwardToKakao(new Request(`http://fe.test/api/kakao${path}${search}`), path)
+  GET(new Request(`http://fe.test/api/kakao${path}${search}`), {
+    params: Promise.resolve({ path: path.split('/').filter(Boolean) }),
+  })
 
 describe('카카오 프록시', () => {
   it('서버 env 의 REST API 키를 KakaoAK 로 붙이고 쿼리를 그대로 넘긴다', async () => {
